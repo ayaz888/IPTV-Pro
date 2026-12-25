@@ -39,7 +39,7 @@ function formatHHMM(ts: number): string {
  * - Top-right channel badge only
  * - Bottom 2-row dark OSD bar:
  *   Row 1: Logo | 001 | Channel Name & programme subtitle (left) | Time range (right)
- *   Row 2: Pause | Volume | straight #0878F9 bar | Info | CC | Audio | Aspect | More
+ *   Row 2: Pause | Volume | straight #E8EAED bar | Info | CC | Audio | Aspect | More
  */
 export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
   channel,
@@ -166,13 +166,13 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
       {/* Top-right channel badge matching Image 04 */}
       {channel && (
         <div
-          className={`absolute top-6 right-7 flex items-center gap-2.5 bg-black/75 border border-[#292929] rounded-[5px] px-3.5 py-1.5 transition-opacity ${
+          className={`absolute top-6 right-7 flex items-center gap-2.5 bg-black/75 border border-[#31363F] rounded-[5px] px-3.5 py-1.5 transition-opacity ${
             showOsd ? 'opacity-100' : 'opacity-60'
           }`}
         >
           <span className="text-[17px] font-semibold tracking-tight text-white">{channel.name}</span>
           {channel.quality && (
-            <span className="text-[13px] font-mono text-[#0878F9]">{channel.quality}</span>
+            <span className="text-[13px] font-mono text-[#E8EAED]">{channel.quality}</span>
           )}
         </div>
       )}
@@ -181,30 +181,30 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
       {openMenu !== 'none' && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-7 bottom-[174px] w-[300px] bg-[#111111] border border-[#292929] rounded-[6px] p-4 z-30"
+          className="absolute right-7 bottom-[174px] w-[300px] bg-[#1A1D21] border border-[#31363F] rounded-[6px] p-4 z-30"
         >
           {openMenu === 'info' && (
             <div className="space-y-2 text-[14px]">
-              <div className="font-semibold pb-1.5 border-b border-[#292929]">Məlumat</div>
+              <div className="font-semibold pb-1.5 border-b border-[#31363F]">Məlumat</div>
               <div className="flex justify-between">
-                <span className="text-[#A8A8A8]">Mühərrik</span>
+                <span className="text-[#9AA0A6]">Mühərrik</span>
                 <span className="font-mono">{caps.engine}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#A8A8A8]">Timeshift</span>
+                <span className="text-[#9AA0A6]">Timeshift</span>
                 <span>{caps.canSeek ? 'Aktiv' : 'Əlçatan deyil'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#A8A8A8]">Audio trek</span>
+                <span className="text-[#9AA0A6]">Audio trek</span>
                 <span className="tabular-nums">{caps.audioTracks.length}</span>
               </div>
             </div>
           )}
           {openMenu === 'audio' && (
             <div className="space-y-1 text-[14px]">
-              <div className="font-semibold pb-1.5 border-b border-[#292929]">Audio</div>
+              <div className="font-semibold pb-1.5 border-b border-[#31363F]">Audio</div>
               {caps.audioTracks.length === 0 ? (
-                <p className="text-[#A8A8A8] py-1">Əlavə audio trek yoxdur.</p>
+                <p className="text-[#9AA0A6] py-1">Əlavə audio trek yoxdur.</p>
               ) : (
                 caps.audioTracks.map((t) => (
                   <button
@@ -215,7 +215,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
                       setOpenMenu('none');
                     }}
                     className={`w-full text-left px-3 py-1.5 rounded ${
-                      caps.activeAudioTrack === t.id ? 'bg-[#0878F9]' : 'hover:bg-[#171717]'
+                      caps.activeAudioTrack === t.id ? 'bg-[#E8EAED]' : 'hover:bg-[#252930]'
                     }`}
                   >
                     {t.label}
@@ -226,7 +226,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
           )}
           {openMenu === 'cc' && (
             <div className="space-y-1 text-[14px]">
-              <div className="font-semibold pb-1.5 border-b border-[#292929]">Altyazı</div>
+              <div className="font-semibold pb-1.5 border-b border-[#31363F]">Altyazı</div>
               <button
                 type="button"
                 onClick={() => {
@@ -234,7 +234,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
                   setOpenMenu('none');
                 }}
                 className={`w-full text-left px-3 py-1.5 rounded ${
-                  caps.activeSubtitleTrack === -1 ? 'bg-[#0878F9]' : 'hover:bg-[#171717]'
+                  caps.activeSubtitleTrack === -1 ? 'bg-[#E8EAED]' : 'hover:bg-[#252930]'
                 }`}
               >
                 Bağlı
@@ -248,7 +248,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
                     setOpenMenu('none');
                   }}
                   className={`w-full text-left px-3 py-1.5 rounded ${
-                    caps.activeSubtitleTrack === t.id ? 'bg-[#0878F9]' : 'hover:bg-[#171717]'
+                    caps.activeSubtitleTrack === t.id ? 'bg-[#E8EAED]' : 'hover:bg-[#252930]'
                   }`}
                 >
                   {t.label}
@@ -258,7 +258,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
           )}
           {openMenu === 'aspect' && (
             <div className="space-y-1 text-[14px]">
-              <div className="font-semibold pb-1.5 border-b border-[#292929]">Ekran nisbəti</div>
+              <div className="font-semibold pb-1.5 border-b border-[#31363F]">Ekran nisbəti</div>
               {(['fit', 'fill', '16:9', '4:3'] as AspectRatioMode[]).map((m) => (
                 <button
                   key={m}
@@ -268,7 +268,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
                     setOpenMenu('none');
                   }}
                   className={`w-full text-left px-3 py-1.5 rounded ${
-                    aspectRatio === m ? 'bg-[#0878F9]' : 'hover:bg-[#171717]'
+                    aspectRatio === m ? 'bg-[#E8EAED]' : 'hover:bg-[#252930]'
                   }`}
                 >
                   {m === 'fit' ? 'Avto (Fit)' : m === 'fill' ? 'Doldur' : m}
@@ -284,21 +284,21 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
                   onToggleFavorite(channel.id);
                   setOpenMenu('none');
                 }}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717]"
+                className="w-full text-left px-3 py-2 rounded hover:bg-[#252930]"
               >
                 {isFavorite ? 'Sevimlilərdən çıxar' : 'Sevimlilərə əlavə et'}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('timeshift')}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717]"
+                className="w-full text-left px-3 py-2 rounded hover:bg-[#252930]"
               >
                 Timeshift
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('multiview')}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717]"
+                className="w-full text-left px-3 py-2 rounded hover:bg-[#252930]"
               >
                 Multiview
               </button>
@@ -308,14 +308,14 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
                   onStartQuickRecord(channel);
                   onNavigate('recordings');
                 }}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717]"
+                className="w-full text-left px-3 py-2 rounded hover:bg-[#252930]"
               >
                 Yazıya al
               </button>
               <button
                 type="button"
                 onClick={onBack}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717] text-[#A8A8A8]"
+                className="w-full text-left px-3 py-2 rounded hover:bg-[#252930] text-[#9AA0A6]"
               >
                 Geri qayıt
               </button>
@@ -327,7 +327,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
       {/* Exact 2-row Bottom OSD matching Image 04 TV scale */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`absolute bottom-0 inset-x-0 bg-black/85 border-t border-[#292929]/50 transition-opacity duration-200 ${
+        className={`absolute bottom-0 inset-x-0 bg-black/85 border-t border-[#31363F]/50 transition-opacity duration-200 ${
           showOsd ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
@@ -365,7 +365,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
             type="button"
             data-tv-focusable="true"
             onClick={() => setPaused((p) => !p)}
-            className="p-1.5 text-white hover:text-[#0878F9]"
+            className="p-1.5 text-white hover:text-[#E8EAED]"
             aria-label={paused ? 'Oynat' : 'Pauza'}
           >
             {paused ? <Play className="w-8 h-8 fill-current" /> : <Pause className="w-8 h-8 fill-current" />}
@@ -375,15 +375,15 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
             type="button"
             data-tv-focusable="true"
             onClick={() => setMuted((m) => !m)}
-            className="p-1.5 text-white hover:text-[#0878F9]"
+            className="p-1.5 text-white hover:text-[#E8EAED]"
             aria-label={muted ? 'Səsi aç' : 'Səsi bağla'}
           >
             {muted ? <VolumeX className="w-8 h-8" /> : <Volume2 className="w-8 h-8" />}
           </button>
 
-          <div className="flex-1 h-[6px] bg-[#292929] overflow-hidden">
+          <div className="flex-1 h-[6px] bg-[#31363F] overflow-hidden">
             <div
-              className="h-full bg-[#0878F9]"
+              className="h-full bg-[#E8EAED]"
               style={{ width: `${currentProg ? progressPct : 55}%` }}
             />
           </div>
@@ -393,7 +393,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => setOpenMenu((m) => (m === 'info' ? 'none' : 'info'))}
-              className={`p-1.5 ${openMenu === 'info' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
+              className={`p-1.5 ${openMenu === 'info' ? 'text-[#E8EAED]' : 'text-white hover:text-[#E8EAED]'}`}
               aria-label="Məlumat"
             >
               <Info className="w-8 h-8" />
@@ -402,7 +402,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => setOpenMenu((m) => (m === 'cc' ? 'none' : 'cc'))}
-              className={`p-1.5 ${openMenu === 'cc' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
+              className={`p-1.5 ${openMenu === 'cc' ? 'text-[#E8EAED]' : 'text-white hover:text-[#E8EAED]'}`}
               aria-label="Altyazı"
             >
               <Subtitles className="w-8 h-8" />
@@ -411,7 +411,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => setOpenMenu((m) => (m === 'audio' ? 'none' : 'audio'))}
-              className={`p-1.5 ${openMenu === 'audio' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
+              className={`p-1.5 ${openMenu === 'audio' ? 'text-[#E8EAED]' : 'text-white hover:text-[#E8EAED]'}`}
               aria-label="Audio"
             >
               <Volume2 className="w-8 h-8" />
@@ -420,7 +420,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => setOpenMenu((m) => (m === 'aspect' ? 'none' : 'aspect'))}
-              className={`p-1.5 ${openMenu === 'aspect' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
+              className={`p-1.5 ${openMenu === 'aspect' ? 'text-[#E8EAED]' : 'text-white hover:text-[#E8EAED]'}`}
               aria-label="Ekran nisbəti"
             >
               <Maximize className="w-8 h-8" />
@@ -429,7 +429,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => setOpenMenu((m) => (m === 'more' ? 'none' : 'more'))}
-              className={`p-1.5 ${openMenu === 'more' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
+              className={`p-1.5 ${openMenu === 'more' ? 'text-[#E8EAED]' : 'text-white hover:text-[#E8EAED]'}`}
               aria-label="Daha çox"
             >
               <MoreHorizontal className="w-8 h-8" />
