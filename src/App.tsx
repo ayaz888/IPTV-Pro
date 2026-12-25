@@ -360,7 +360,8 @@ export default function App() {
   // Merge several independently maintained public sources per country.
   // Source order is intentional: curated/free-to-air lists first, then broader indexes.
   const loadDefaultCountryPack = async (playlistId: string): Promise<Channel[]> => {
-    const countries = [
+    type CountrySource = { url: string; language?: string };
+    const countries: Array<{ label: string; sources: CountrySource[] }> = [
       {
         label: 'Azərbaycan',
         sources: [
@@ -451,7 +452,6 @@ export default function App() {
   // Automatically expand the old 22-channel starter pack on first launch after this update.
   useEffect(() => {
     const starter = state.playlists.find((playlist) => playlist.id === 'builtin_az_tr_ru');
-    const current = state.channelsByPlaylist['builtin_az_tr_ru'] || [];
     if (!starter || starter.type !== 'builtin' || starter.sourceVersion === 3) return;
 
     let cancelled = false;
