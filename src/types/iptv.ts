@@ -98,6 +98,8 @@ export interface VodEpisode {
   title: string;
   duration?: string;
   streamUrl?: string;
+  synopsis?: string;
+  stillUrl?: string;
 }
 
 export interface VodItem {
@@ -119,6 +121,9 @@ export interface VodItem {
   progressPercent?: number;
   episodes?: VodEpisode[];
   isConfiguredDemo?: boolean;
+  tmdbId?: number;
+  xtreamSeriesId?: string;
+  xtreamAccountId?: string;
 }
 
 export interface VodSourceConfig {
