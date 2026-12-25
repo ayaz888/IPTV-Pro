@@ -74,6 +74,7 @@ private fun IptvProHome() {
     var pendingPlaylist by remember { mutableStateOf<String?>(null) }
     var sourceMode by remember { mutableStateOf("URL") }
     var savedPlaylistNames by remember { mutableStateOf(emptyList<String>()) }
+    var selectedSavedPlaylistName by remember { mutableStateOf<String?>(null) }
     var epgUrl by remember { mutableStateOf("") }
     var epgPrograms by remember { mutableStateOf(emptyList<EpgProgram>()) }
     var epgLoading by remember { mutableStateOf(false) }
@@ -310,32 +311,74 @@ private fun IptvProHome() {
                     if (savedPlaylistNames.isEmpty()) {
                         Text("Hələ yadda saxlanmış playlist yoxdur.", color = Muted, fontSize = 13.sp)
                     } else {
-                        savedPlaylistNames.forEach { savedName ->
-                            Row(
-                                Modifier.fillMaxWidth().background(PanelBlack, RoundedCornerShape(9.dp)).padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        LaunchedEffect(savedPlaylistNames) {
+                            if (selectedSavedPlaylistName !in savedPlaylistNames) {
+                                selectedSavedPlaylistName = savedPlaylistNames.firstOrNull()
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().heightIn(min = 230.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(
+                                Modifier.weight(1.15f).background(PanelBlack, RoundedCornerShape(10.dp)).padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(savedName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Yadda saxlanmış M3U playlist", color = Muted, fontSize = 11.sp)
+                                Text("PLAYLIST SİYAHISI", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                savedPlaylistNames.forEach { savedName ->
+                                    FocusChannelItem(
+                                        savedName,
+                                        "M3U playlist",
+                                        selectedSavedPlaylistName == savedName
+                                    ) { selectedSavedPlaylistName = savedName }
                                 }
-                                FocusAction("Aç", onClick = {
+                            }
+                            Column(
+                                Modifier.weight(0.9f).background(PanelBlack, RoundedCornerShape(10.dp)).padding(13.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Text("Playlist əməliyyatları", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text(selectedSavedPlaylistName ?: "Playlist seçin", color = Muted, fontSize = 12.sp, maxLines = 1)
+                                FocusAction("Yenilə", enabled = selectedSavedPlaylistName != null) {
+                                    val savedName = selectedSavedPlaylistName
                                     val key = prefs.all.keys.firstOrNull { it.startsWith("playlist_") && !it.endsWith("_name") && prefs.getString("${it}_name", null) == savedName }
                                     val savedText = key?.let { prefs.getString(it, null) }
-                                    if (!savedText.isNullOrBlank()) acceptPlaylist(savedText, savedName)
-                                })
-                                FocusAction("Sil", onClick = {
-                                    val key = prefs.all.keys.firstOrNull { it.startsWith("playlist_") && !it.endsWith("_name") && prefs.getString("${it}_name", null) == savedName }
+                                    if (!savedText.isNullOrBlank()) {
+                                        val parsed = M3uParser.parse(savedText)
+                                        if (parsed.isNotEmpty()) {
+                                            channels = parsed
+                                            selectedChannel = parsed.firstOrNull()
+                                            playlistName = savedName ?: playlistName
+                                            selectedSection = 0
+                                            status = "${parsed.size} kanal yenidən yükləndi"
+                                        } else status = "Yadda saxlanmış playlist oxunmadı"
+                                    }
+                                }
+                                FocusAction("Adını dəyiş", enabled = selectedSavedPlaylistName != null) {
+                                    val oldName = selectedSavedPlaylistName
+                                    val key = prefs.all.keys.firstOrNull { it.startsWith("playlist_") && !it.endsWith("_name") && prefs.getString("${it}_name", null) == oldName }
+                                    if (key != null && playlistName.isNotBlank()) {
+                                        prefs.edit().putString("${key}_name", playlistName.trim()).apply()
+                                        savedPlaylistNames = prefs.all.keys.filter { it.startsWith("playlist_") && !it.endsWith("_name") }
+                                            .mapNotNull { prefs.getString("${it}_name", null) }
+                                        selectedSavedPlaylistName = playlistName.trim()
+                                        status = "Playlist adı dəyişdirildi"
+                                    } else {
+                                        status = "Yeni adı yuxarıdakı Playlist adı sahəsinə yazın"
+                                    }
+                                }
+                                FocusAction("Sil", enabled = selectedSavedPlaylistName != null) {
+                                    val oldName = selectedSavedPlaylistName
+                                    val key = prefs.all.keys.firstOrNull { it.startsWith("playlist_") && !it.endsWith("_name") && prefs.getString("${it}_name", null) == oldName }
                                     if (key != null) prefs.edit().remove(key).remove("${key}_name").apply()
                                     savedPlaylistNames = prefs.all.keys.filter { it.startsWith("playlist_") && !it.endsWith("_name") }
                                         .mapNotNull { prefs.getString("${it}_name", null) }
+                                    selectedSavedPlaylistName = savedPlaylistNames.firstOrNull()
                                     status = "Playlist silindi"
-                                })
+                                }
+                                FocusAction("Backup et", enabled = false) { }
+                                FocusAction("Restore et", enabled = false) { }
+                                Text("Backup/Restore fayl seçimi inteqrasiya olunmayıb.", color = Muted, fontSize = 10.sp)
                             }
                         }
                     }
-                }
                 8 -> {
                     val channel = selectedChannel
                     val now = System.currentTimeMillis()
