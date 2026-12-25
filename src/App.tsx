@@ -357,54 +357,98 @@ export default function App() {
     return res.text();
   };
 
-  // Load the three public country playlists as one combined starter package.
+  // Merge several independently maintained public sources per country.
+  // Source order is intentional: curated/free-to-air lists first, then broader indexes.
   const loadDefaultCountryPack = async (playlistId: string): Promise<Channel[]> => {
     const countries = [
-      { code: 'az', label: 'Azərbaycan' },
-      { code: 'tr', label: 'Türkiyə' },
-      { code: 'ru', label: 'Rusiya' },
+      {
+        label: 'Azərbaycan',
+        sources: [
+          { url: 'https://raw.githubusercontent.com/byrvr/azeri-iptv/main/playlist-all.m3u' },
+          { url: 'https://iptv-org.github.io/iptv/countries/az.m3u' },
+          { url: 'https://iptv-org.github.io/iptv/languages/aze.m3u' },
+          { url: 'https://raw.githubusercontent.com/THEROCKSSS/sorted-iptv/main/playlists/languages/azerbaijani.m3u', language: 'Azerbaijani' },
+        ],
+      },
+      {
+        label: 'Türkiyə',
+        sources: [
+          { url: 'https://iptv-org.github.io/iptv/countries/tr.m3u' },
+          { url: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_turkey.m3u8' },
+          { url: 'https://iptv-org.github.io/iptv/languages/tur.m3u' },
+          { url: 'https://raw.githubusercontent.com/THEROCKSSS/sorted-iptv/main/playlists/languages/turkish.m3u', language: 'Turkish' },
+        ],
+      },
+      {
+        label: 'Rusiya',
+        sources: [
+          { url: 'https://iptv-org.github.io/iptv/countries/ru.m3u' },
+          { url: 'https://iptv-org.github.io/iptv/languages/rus.m3u' },
+          { url: 'https://raw.githubusercontent.com/THEROCKSSS/sorted-iptv/main/playlists/languages/russian.m3u', language: 'Russian' },
+        ],
+      },
     ];
     const existing = state.channelsByPlaylist[playlistId] || [];
-    const results = await Promise.all(
-      countries.map(async (country) => {
+    const countryResults = await Promise.all(countries.map(async (country) => {
+      const sourceResults = await Promise.all(country.sources.map(async (source) => {
         try {
-          const url = `https://iptv-org.github.io/iptv/countries/${country.code}.m3u`;
-          const content = await fetchRemoteText(url);
+          const content = await fetchRemoteText(source.url);
           const parsed = parseM3uPlaylist(content, playlistId, { defaultGroup: country.label });
-          if (!parsed.channels.length) throw new Error('Pleylist boşdur');
-          return parsed.channels.map((channel) => ({
-            ...channel,
-            group: normalizeGroupName(channel.group, country.label),
-          }));
+          return parsed.channels
+            .filter((channel) => {
+              if (!channel.url || /(?:youtube\.com|youtu\.be)/i.test(channel.url)) return false;
+              if (!source.language) return true;
+              const language = channel.group.split('/').pop()?.trim().toLocaleLowerCase();
+              return language === source.language.toLocaleLowerCase();
+            })
+            .map((channel) => ({ ...channel, group: country.label }));
         } catch {
-          // Keep the known starter entries for a country if its public source is temporarily unavailable.
-          return existing.filter((channel) =>
-            normalizeGroupName(channel.group) === country.label && Boolean(channel.url)
-          );
+          // Other independent sources for this country can still succeed.
+          return [];
         }
-      })
-    );
-    const unique = new Map<string, Channel>();
-    for (const channel of results.flat()) {
-      const key = `${channel.name.trim().toLocaleLowerCase()}|${channel.url.trim()}`;
-      if (!unique.has(key)) unique.set(key, channel);
+      }));
+      const merged = sourceResults.flat();
+      if (merged.length) return merged;
+      // Never replace a country's existing list with an empty result during an outage.
+      return existing.filter((channel) =>
+        normalizeGroupName(channel.group) === country.label && Boolean(channel.url)
+      );
+    }));
+
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const seenUrls = new Set<string>();
+    const combined: Channel[] = [];
+    for (const channel of countryResults.flat()) {
+      const tvgKey = channel.tvgId.trim().toLocaleLowerCase().split('@')[0];
+      const nameKey = channel.name.toLocaleLowerCase().normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      const urlKey = channel.url.trim().toLocaleLowerCase();
+      if ((tvgKey && seenIds.has(tvgKey)) || (nameKey && seenNames.has(nameKey)) || seenUrls.has(urlKey)) {
+        continue;
+      }
+      if (tvgKey) seenIds.add(tvgKey);
+      if (nameKey) seenNames.add(nameKey);
+      seenUrls.add(urlKey);
+      combined.push(channel);
     }
-    const combined = Array.from(unique.values()).map((channel, index) => ({
+
+    const result = combined.map((channel, index) => ({
       ...channel,
       number: index + 1,
       playlistId,
     }));
-    if (!combined.length) {
-      throw new Error('Azərbaycan, Türkiyə və Rusiya pleylistlərini yükləmək mümkün olmadı.');
+    if (!result.length) {
+      throw new Error('Azərbaycan, Türkiyə və Rusiya mənbələrinin heç birindən kanal yüklənmədi.');
     }
-    return combined;
+    return result;
   };
 
   // Automatically expand the old 22-channel starter pack on first launch after this update.
   useEffect(() => {
     const starter = state.playlists.find((playlist) => playlist.id === 'builtin_az_tr_ru');
     const current = state.channelsByPlaylist['builtin_az_tr_ru'] || [];
-    if (!starter || starter.type !== 'builtin' || current.length > 22) return;
+    if (!starter || starter.type !== 'builtin' || starter.sourceVersion === 3) return;
 
     let cancelled = false;
     void loadDefaultCountryPack(starter.id).then((channels) => {
@@ -417,6 +461,7 @@ export default function App() {
                 ...playlist,
                 sourceUrl: undefined,
                 channelCount: channels.length,
+                sourceVersion: 3,
                 lastUpdated: new Date().toISOString(),
                 lastError: null,
               }
@@ -573,6 +618,7 @@ export default function App() {
             ? {
                 ...item,
                 channelCount: nextChannels.length,
+                ...(pl.id === 'builtin_az_tr_ru' ? { sourceVersion: 3 } : {}),
                 lastUpdated: new Date().toISOString(),
                 lastError: null,
               }
