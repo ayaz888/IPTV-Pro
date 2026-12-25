@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
 private fun IptvProHome() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sections = listOf("Canlı TV", "TV Bələdçisi", "Filmlər", "Playlistlər", "Yazılar", "Ayarlar")
+    val sections = listOf("Bütün kanallar", "Kino", "Xəbərlər", "İdman", "Musiqi", "Cizgi filmləri", "Əyləncə", "Digər kanallar", "TV Bələdçisi", "Playlistlər", "Xtream Codes", "Yazılar", "Multiview", "Parametrlər")
     var selectedSection by remember { mutableIntStateOf(0) }
     var channels by remember { mutableStateOf(emptyList<TvChannel>()) }
     var selectedChannel by remember { mutableStateOf<TvChannel?>(null) }
@@ -136,10 +136,15 @@ private fun IptvProHome() {
     }
 
     val groups = remember(channels) { listOf("Hamısı") + channels.map { it.group }.filter { it.isNotBlank() }.distinct().sorted() }
-    val visibleChannels = remember(channels, search, groupFilter) {
-        channels.filter {
-            (groupFilter == "Hamısı" || it.group == groupFilter) &&
-                (search.isBlank() || it.name.contains(search, true) || it.group.contains(search, true))
+    val categoryTerms = listOf("all", "kino|film|movie|cinema", "xəbər|xeber|news", "idman|sport", "musiqi|music", "cizgi|cartoon|animation", "əyləncə|eylence|entertainment", "digər|other")
+    val visibleChannels = remember(channels, search, groupFilter, selectedSection) {
+        channels.filter { channel ->
+            val categoryMatch = if (selectedSection == 0 || selectedSection >= 8) true else {
+                val terms = categoryTerms.getOrNull(selectedSection)?.split("|") ?: emptyList()
+                terms.any { term -> channel.group.contains(term, true) || channel.name.contains(term, true) }
+            }
+            categoryMatch && (groupFilter == "Hamısı" || channel.group == groupFilter) &&
+                (search.isBlank() || channel.name.contains(search, true) || channel.group.contains(search, true))
         }
     }
 
@@ -161,7 +166,7 @@ private fun IptvProHome() {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text("IPTV PRO", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text("ANDROID TV", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
+            Text("LIVE TELEVISION", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
             Spacer(Modifier.height(12.dp))
             sections.forEachIndexed { index, label ->
                 val active = selectedSection == index
@@ -179,13 +184,13 @@ private fun IptvProHome() {
             }
             Spacer(Modifier.height(13.dp))
             when (selectedSection) {
-                0 -> {
+                in 0..7 -> {
                     if (channels.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
                                 Text("Hələ playlist əlavə edilməyib", color = Color.White, fontSize = 23.sp)
                                 Text("M3U linki və ya faylı əlavə edərək başlayın.", color = Muted, fontSize = 16.sp)
-                                FocusAction("＋ Playlist əlavə et", onClick = { selectedSection = 3; addStep = 0 })
+                                FocusAction("＋ Playlist əlavə et", onClick = { selectedSection = 9; addStep = 0 })
                             }
                         }
                     } else {
@@ -223,7 +228,7 @@ private fun IptvProHome() {
                                         Text(selectedChannel?.name ?: "Canlı yayım", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                         Text(selectedChannel?.group ?: "Kanal qrupu", color = Muted, fontSize = 12.sp)
                                     }
-                                    FocusAction("⛶ Böyüt", onClick = { playerExpanded = true })
+                                    FocusAction("⛶ Tam ekran", onClick = { playerExpanded = true })
                                 }
                                 Spacer(Modifier.height(5.dp))
                                 Text("OK: kanal seç • ⛶: tam ekran", color = Muted, fontSize = 11.sp)
@@ -231,7 +236,7 @@ private fun IptvProHome() {
                         }
                     }
                 }
-                3 -> {
+                9 -> {
                     Column(Modifier.fillMaxWidth().background(PanelBlack, RoundedCornerShape(14.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text(if (addStep == 0) "Playlist əlavə et" else "Playlist məlumatları", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -298,10 +303,11 @@ private fun IptvProHome() {
                     if (savedPlaylistNames.isEmpty()) Text("Hələ yadda saxlanmış playlist yoxdur.", color = Muted, fontSize = 13.sp)
                     else savedPlaylistNames.forEach { Text("•  $it", color = Color.White, fontSize = 14.sp) }
                 }
-                1 -> Placeholder("EPG/XMLTV bələdçisi növbəti modulda qoşulacaq.")
-                2 -> Placeholder("Filmlər kataloqu və provayder inteqrasiyası növbəti mərhələdə.")
-                4 -> Placeholder("Yazılar: real yazma yalnız cihaz və yayım mənbəyi dəstəklədikdə aktiv ediləcək.")
-                else -> Placeholder("Ayarlar və tətbiq seçimləri")
+                8 -> Placeholder("TV Bələdçisi / EPG\nXMLTV ünvanı Parametrlər bölməsində əlavə edildikdən sonra proqram cədvəli burada görünəcək.")
+                10 -> Placeholder("Xtream Codes\nServer URL, istifadəçi adı və şifrə ilə giriş modulu növbəti inteqrasiya mərhələsində aktiv ediləcək.")
+                11 -> Placeholder("Yazılar\nYalnız yayım və cihaz real qeydiyyatı dəstəklədikdə yazı yaratmaq mümkün olacaq.")
+                12 -> Placeholder("Multiview\nBir neçə yayımın eyni vaxtda göstərilməsi cihazın dekoder imkanları yoxlanıldıqdan sonra aktiv ediləcək.")
+                else -> Placeholder("Parametrlər\nPlaylistlər, EPG/XMLTV, avtomatik yeniləmə, görüntü və yaddaş parametrləri.")
             }
             Spacer(Modifier.height(6.dp))
             Text("Pult: ox düymələri ilə hərəkət • OK: seç • BACK: geri", color = Muted, fontSize = 11.sp)
