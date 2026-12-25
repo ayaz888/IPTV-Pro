@@ -18,7 +18,7 @@ import type {
   EpgData,
   EpgProgramme,
 } from '../types/iptv';
-import { formatClock, matchChannelToEpgId } from '../lib/parsers';
+import { formatClock, matchChannelToEpgId, normalizeGroupName } from '../lib/parsers';
 import { ChannelLogo } from '../components/ChannelLogo';
 import { VideoPlayerEngine } from '../components/VideoPlayerEngine';
 
