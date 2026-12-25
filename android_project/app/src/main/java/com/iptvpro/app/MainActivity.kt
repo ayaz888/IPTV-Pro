@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
@@ -58,6 +60,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun IptvProHome() {
     val context = LocalContext.current
+    val hostView = LocalView.current
     val scope = rememberCoroutineScope()
     val sections = listOf("Bütün kanallar", "Seçilmişlər", "Kino", "Xəbərlər", "İdman", "Musiqi", "Cizgi filmləri", "Əyləncə", "Digər kanallar", "TV Bələdçisi", "Playlistlər", "Xtream Codes", "Yazılar", "Multiview", "Parametrlər")
     var selectedSection by remember { mutableIntStateOf(0) }
@@ -82,6 +85,9 @@ private fun IptvProHome() {
     var epgPrograms by remember { mutableStateOf(emptyList<EpgProgram>()) }
     var epgLoading by remember { mutableStateOf(false) }
     var epgStatus by remember { mutableStateOf("XMLTV ünvanı əlavə edilməyib") }
+
+    // Keep Android TV awake while a channel is selected for live playback.
+    SideEffect { hostView.keepScreenOn = selectedChannel != null }
 
     val prefs = remember { context.getSharedPreferences("iptv_pro", android.content.Context.MODE_PRIVATE) }
 
