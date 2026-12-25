@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
   INITIAL_RECORDINGS,
@@ -92,6 +92,7 @@ export default function App() {
   const [initialVodItem, setInitialVodItem] = useState<VodItem | null>(null);
   const [clockText, setClockText] = useState<string>(getClockString);
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
+  const refreshingPlaylistIdsRef = useRef<Set<string>>(new Set());
   const [epgLoading, setEpgLoading] = useState(false);
   const [epgError, setEpgError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -276,11 +277,14 @@ export default function App() {
     async (id: string) => {
       const target = playlists.find((p) => p.id === id);
       if (!target) return;
+      // Prevent overlapping refreshes of the same playlist while allowing different playlists to refresh together.
+      if (refreshingPlaylistIdsRef.current.has(id)) return;
       if (target.isSample || target.type === 'm3u_file') {
         showToast('Yalnız URL və ya Xtream playlistləri onlayn yenilənə bilər.');
         return;
       }
 
+      refreshingPlaylistIdsRef.current.add(id);
       setRefreshingId(id);
       try {
         if (target.type === 'm3u_url' && target.url) {
@@ -348,7 +352,12 @@ export default function App() {
         );
         showToast(`Xəta (${target.name}): ${msg}`);
       } finally {
-        setRefreshingId(null);
+        refreshingPlaylistIdsRef.current.delete(id);
+        setRefreshingId((current) => {
+          if (current !== id) return current;
+          const stillRefreshing = Array.from(refreshingPlaylistIdsRef.current);
+          return stillRefreshing.length ? stillRefreshing[stillRefreshing.length - 1] : null;
+        });
       }
     },
     [playlists, xtreamAccounts, showToast]
