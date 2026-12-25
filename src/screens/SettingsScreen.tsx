@@ -15,7 +15,7 @@ import type {
   ScreenId,
   StreamProbeResult,
 } from '../types/iptv';
-import { isNativePlayerAvailable } from '../lib/nativePlayer';
+import { isNativePlayerAvailable } from '../lib/nativePlayer';\nimport { normalizeGroupName } from '../lib/parsers';
 
 interface SettingsScreenProps {
   settings: AppSettings;
@@ -37,7 +37,7 @@ export function SettingsScreen({
   const [results, setResults] = useState<Record<string, StreamProbeResult>>({});
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const azChannels = channels.filter((c) => c.group === 'Azərbaycan' && c.url);
+  const azChannels = channels.filter((c) => normalizeGroupName(c.group) === 'Azərbaycan' && c.url);
 
   const handleRunDiagnostics = async () => {
     setProbingAll(true);
