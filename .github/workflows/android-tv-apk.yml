@@ -41,6 +41,10 @@ jobs:
       - name: TypeScript check
         run: npm run lint
 
+      - name: Check Azerbaijan HLS endpoints (best effort)
+        continue-on-error: true
+        run: python3 scripts/check-streams.py
+
       - name: Build web application
         run: npm run build
 
@@ -100,5 +104,6 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             AuraPlay_IPTV_AndroidTV_Project.zip
+            stream-check-report.txt
           if-no-files-found: error
           retention-days: 30
