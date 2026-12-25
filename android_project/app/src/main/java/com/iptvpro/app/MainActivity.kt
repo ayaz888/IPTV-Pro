@@ -75,6 +75,7 @@ private fun IptvProHome() {
     var sourceMode by remember { mutableStateOf("URL") }
     var savedPlaylistNames by remember { mutableStateOf(emptyList<String>()) }
     var selectedSavedPlaylistName by remember { mutableStateOf<String?>(null) }
+    var renamePlaylistName by remember { mutableStateOf("") }
     var epgUrl by remember { mutableStateOf("") }
     var epgPrograms by remember { mutableStateOf(emptyList<EpgProgram>()) }
     var epgLoading by remember { mutableStateOf(false) }
@@ -316,6 +317,9 @@ private fun IptvProHome() {
                                 selectedSavedPlaylistName = savedPlaylistNames.firstOrNull()
                             }
                         }
+                        LaunchedEffect(selectedSavedPlaylistName) {
+                            renamePlaylistName = selectedSavedPlaylistName ?: ""
+                        }
                         Row(Modifier.fillMaxWidth().heightIn(min = 230.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(
                                 Modifier.weight(1.15f).background(PanelBlack, RoundedCornerShape(10.dp)).padding(10.dp),
@@ -336,6 +340,7 @@ private fun IptvProHome() {
                             ) {
                                 Text("Playlist əməliyyatları", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                 Text(selectedSavedPlaylistName ?: "Playlist seçin", color = Muted, fontSize = 12.sp, maxLines = 1)
+                                TextFieldLine(renamePlaylistName, { renamePlaylistName = it }, "Yeni playlist adı")
                                 FocusAction("Yenilə", enabled = selectedSavedPlaylistName != null) {
                                     val savedName = selectedSavedPlaylistName
                                     val key = prefs.all.keys.firstOrNull { it.startsWith("playlist_") && !it.endsWith("_name") && prefs.getString("${it}_name", null) == savedName }
@@ -354,14 +359,14 @@ private fun IptvProHome() {
                                 FocusAction("Adını dəyiş", enabled = selectedSavedPlaylistName != null) {
                                     val oldName = selectedSavedPlaylistName
                                     val key = prefs.all.keys.firstOrNull { it.startsWith("playlist_") && !it.endsWith("_name") && prefs.getString("${it}_name", null) == oldName }
-                                    if (key != null && playlistName.isNotBlank()) {
-                                        prefs.edit().putString("${key}_name", playlistName.trim()).apply()
+                                    if (key != null && renamePlaylistName.isNotBlank()) {
+                                        prefs.edit().putString("${key}_name", renamePlaylistName.trim()).apply()
                                         savedPlaylistNames = prefs.all.keys.filter { it.startsWith("playlist_") && !it.endsWith("_name") }
                                             .mapNotNull { prefs.getString("${it}_name", null) }
-                                        selectedSavedPlaylistName = playlistName.trim()
+                                        selectedSavedPlaylistName = renamePlaylistName.trim()
                                         status = "Playlist adı dəyişdirildi"
                                     } else {
-                                        status = "Yeni adı yuxarıdakı Playlist adı sahəsinə yazın"
+                                        status = "Yeni playlist adını sağdakı sahəyə yazın"
                                     }
                                 }
                                 FocusAction("Sil", enabled = selectedSavedPlaylistName != null) {
