@@ -20,7 +20,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -55,22 +54,23 @@ jobs:
 
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text(encoding="utf-8")
+          nl = chr(10)
+
           if 'android.permission.INTERNET' not in s:
-              s = s.replace('<manifest', '<manifest\\n    xmlns:android="http://schemas.android.com/apk/res/android"', 1) if 'xmlns:android=' not in s else s
-              s = s.replace('<application', '    <uses-permission android:name="android.permission.INTERNET" />\\n\\n    <application', 1)
+              s = s.replace('<application', '    <uses-permission android:name="android.permission.INTERNET" />' + nl + nl + '    <application', 1)
           if 'android.software.leanback' not in s:
-              s = s.replace('<application', '    <uses-feature android:name="android.software.leanback" android:required="false" />\\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\\n\\n    <application', 1)
+              features = (
+                  '    <uses-feature android:name="android.software.leanback" android:required="false" />' + nl +
+                  '    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />' + nl + nl
+              )
+              s = s.replace('<application', features + '    <application', 1)
           if 'android:usesCleartextTraffic=' not in s:
               s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
           if 'android.intent.category.LEANBACK_LAUNCHER' not in s:
-              s = re.sub(
-                  r'(<intent-filter>\\s*<action android:name="android.intent.action.MAIN" />\\s*<category android:name="android.intent.category.LAUNCHER" />)',
-                  r'\\1\\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />',
-                  s,
-                  count=1
-              )
+              pattern = r'(<intent-filter>\\s*<action android:name="android.intent.action.MAIN" />\\s*<category android:name="android.intent.category.LAUNCHER" />)'
+              s = re.sub(pattern, lambda m: m.group(1) + nl + '                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />', s, count=1)
           p.write_text(s, encoding="utf-8")
-          print(p.read_text(encoding="utf-8"))
+          print("Android TV manifest configured.")
           PY
 
       - name: Build debug APK
