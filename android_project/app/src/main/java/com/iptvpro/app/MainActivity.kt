@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 private fun IptvProHome() {
     val context = LocalContext.current
