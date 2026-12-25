@@ -32,8 +32,21 @@ function sanitizeStreamUrl(raw: string): string {
 }
 
 export function normalizeGroupName(rawGroup: string, fallbackGroup = 'Ümumi'): string {
-  const trimmed = rawGroup.trim();
+  const trimmed = rawGroup.trim().replace(/\\s+/g, ' ');
   if (!trimmed) return fallbackGroup;
+
+  // Canonical country labels keep M3U spelling/case variants in one group.
+  const key = trimmed
+    .toLocaleLowerCase('az')
+    .normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/ə/g, 'e')
+    .replace(/ı/g, 'i')
+    .replace(/[^a-z0-9]/g, '');
+
+  if (['azerbaycan', 'azerbaijan', 'az'].includes(key)) return 'Azərbaycan';
+  if (['turkiye', 'turkey', 'turkiyeiptv', 'tr'].includes(key)) return 'Türkiyə';
+  if (['rusiya', 'russia', 'ru'].includes(key)) return 'Rusiya';
   return trimmed;
 }
 
