@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fontScale: 'normal',
   autoPlayLastChannel: false,
   languageFilter: 'all',
+  tmdbApiKey: '',
   vodSources: [
     {
       id: 'tvdiziler',

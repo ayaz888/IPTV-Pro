@@ -162,6 +162,7 @@ export interface AppSettings {
   autoPlayLastChannel: boolean;
   languageFilter: 'all' | 'AZ' | 'TR' | 'RU';
   vodSources: VodSourceConfig[];
+  tmdbApiKey: string;
 }
 
 export interface BackupPayload {
