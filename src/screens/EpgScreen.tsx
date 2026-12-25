@@ -7,7 +7,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import type { Channel, EpgData, EpgProgramme } from '../types/iptv';
-import { formatClock, formatDurationMinutes, matchChannelToEpgId } from '../lib/parsers';
+import { formatClock, formatDurationMinutes, matchChannelToEpgId, normalizeGroupName } from '../lib/parsers';
 import { ChannelLogo } from '../components/ChannelLogo';
 
 interface EpgScreenProps {
@@ -61,14 +61,14 @@ export function EpgScreen({
 
   const groups = useMemo(() => {
     const s = new Set<string>();
-    for (const ch of channels) s.add(ch.group);
+    for (const ch of channels) s.add(normalizeGroupName(ch.group));
     return Array.from(s);
   }, [channels]);
 
   const visibleChannels = useMemo(() => {
     return groupFilter === 'ALL'
       ? channels
-      : channels.filter((c) => c.group === groupFilter);
+      : channels.filter((c) => normalizeGroupName(c.group) === groupFilter);
   }, [channels, groupFilter]);
 
   const timeSlots = useMemo(() => {
