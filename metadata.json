@@ -1,0 +1,6 @@
+{
+  "name": "AuraPlay IPTV",
+  "description": "Black-and-blue Android TV IPTV player with D-pad navigation, multi-playlist M3U/Xtream management, XMLTV EPG guide, mini-player, fullscreen playback, multiview, VOD library, recording, and timeshift.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
