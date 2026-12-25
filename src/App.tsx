@@ -12,6 +12,7 @@ import {
   SAMPLE_VOD_ITEMS,
 } from './lib/defaults';
 import { parseM3uPlaylist, parseXmltv } from './lib/parsers';
+import { fetchTmdbCatalog } from './lib/tmdb';
 import {
   clearAppStorage,
   exportBackupFile,
@@ -362,6 +363,30 @@ export default function App() {
     },
     [playlists, xtreamAccounts, showToast]
   );
+
+  // Refresh Turkish and Russian movie/series metadata at startup and every 24 hours.
+  // TMDB supplies posters and metadata only; it does not provide playable video streams.
+  useEffect(() => {
+    const apiKey = settings.tmdbApiKey?.trim();
+    if (!apiKey) return;
+    let cancelled = false;
+    const refreshCatalog = async () => {
+      try {
+        const catalog = await fetchTmdbCatalog(apiKey);
+        if (!cancelled && catalog.length) {
+          setVodItems((prev) => [
+            ...catalog,
+            ...prev.filter((item) => !item.id.startsWith('tmdb:')),
+          ]);
+        }
+      } catch (error) {
+        console.warn('TMDB catalog refresh failed:', error);
+      }
+    };
+    void refreshCatalog();
+    const timer = window.setInterval(() => void refreshCatalog(), 24 * 60 * 60 * 1000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [settings.tmdbApiKey]);
 
   // Refresh maintained Azerbaijani, Russian and Turkish public playlists at startup and every 24 hours.
   // A failed refresh leaves the previously loaded channel list intact.
