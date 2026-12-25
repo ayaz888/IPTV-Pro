@@ -15,7 +15,8 @@ import type {
   ScreenId,
   StreamProbeResult,
 } from '../types/iptv';
-import { isNativePlayerAvailable } from '../lib/nativePlayer';\nimport { normalizeGroupName } from '../lib/parsers';
+import { isNativePlayerAvailable } from '../lib/nativePlayer';
+import { normalizeGroupName } from '../lib/parsers';
 
 interface SettingsScreenProps {
   settings: AppSettings;
