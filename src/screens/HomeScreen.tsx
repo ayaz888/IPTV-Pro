@@ -106,7 +106,8 @@ export function HomeScreen({
   const groups = useMemo(() => {
     const counts = new Map<string, number>();
     for (const ch of channels) {
-      const groupName = normalizeGroupName(ch.group);\n      counts.set(groupName, (counts.get(groupName) || 0) + 1);
+      const groupName = normalizeGroupName(ch.group);
+      counts.set(groupName, (counts.get(groupName) || 0) + 1);
     }
     const preferredOrder = ['Azərbaycan', 'Türkiyə', 'Rusiya'];
     const sortedNames = Array.from(counts.keys()).sort((a, b) => {
