@@ -1,0 +1,100 @@
+name: Android TV APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/tivimate-gray-capacitor-androidtv
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-tv:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript check
+        run: npm run lint
+
+      - name: Build web application
+        run: npm run build
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Configure Android TV manifest
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text(encoding="utf-8")
+          if 'android.permission.INTERNET' not in s:
+              s = s.replace('<manifest', '<manifest\\n    xmlns:android="http://schemas.android.com/apk/res/android"', 1) if 'xmlns:android=' not in s else s
+              s = s.replace('<application', '    <uses-permission android:name="android.permission.INTERNET" />\\n\\n    <application', 1)
+          if 'android.software.leanback' not in s:
+              s = s.replace('<application', '    <uses-feature android:name="android.software.leanback" android:required="false" />\\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\\n\\n    <application', 1)
+          if 'android:usesCleartextTraffic=' not in s:
+              s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+          if 'android.intent.category.LEANBACK_LAUNCHER' not in s:
+              s = re.sub(
+                  r'(<intent-filter>\\s*<action android:name="android.intent.action.MAIN" />\\s*<category android:name="android.intent.category.LAUNCHER" />)',
+                  r'\\1\\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />',
+                  s,
+                  count=1
+              )
+          p.write_text(s, encoding="utf-8")
+          print(p.read_text(encoding="utf-8"))
+          PY
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Verify APK
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Package updated project
+        run: |
+          zip -r AuraPlay_IPTV_AndroidTV_Project.zip . \\
+            -x ".git/*" "node_modules/*" "android/.gradle/*" "android/**/build/intermediates/*" "android/**/build/tmp/*"
+
+      - name: Upload APK and source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuraPlay-IPTV-AndroidTV
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            AuraPlay_IPTV_AndroidTV_Project.zip
+          if-no-files-found: error
+          retention-days: 30
