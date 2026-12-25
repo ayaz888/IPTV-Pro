@@ -32,14 +32,14 @@ function sanitizeStreamUrl(raw: string): string {
 }
 
 export function normalizeGroupName(rawGroup: string, fallbackGroup = 'Ümumi'): string {
-  const trimmed = rawGroup.trim().replace(/\\s+/g, ' ');
+  const trimmed = rawGroup.trim().replace(/\s+/g, ' ');
   if (!trimmed) return fallbackGroup;
 
   // Canonical country labels keep M3U spelling/case variants in one group.
   const key = trimmed
     .toLocaleLowerCase('az')
     .normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/ə/g, 'e')
     .replace(/ı/g, 'i')
     .replace(/[^a-z0-9]/g, '');
