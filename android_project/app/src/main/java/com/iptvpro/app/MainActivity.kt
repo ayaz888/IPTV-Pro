@@ -6,11 +6,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
@@ -37,8 +39,10 @@ import java.net.URL
 
 private val ScreenBlack = Color(0xFF050505)
 private val PanelBlack = Color(0xFF111318)
+private val FocusWhite = Color(0xFFF7F8FA)
 private val FocusBlue = Color(0xFF0878F9)
 private val Muted = Color(0xFF9AA3B2)
+private val DividerDark = Color(0xFF292D35)
 
 class MainActivity : ComponentActivity() {
     @OptIn(UnstableApi::class)
@@ -59,30 +63,52 @@ private fun IptvProHome() {
     var selectedChannel by remember { mutableStateOf<TvChannel?>(null) }
     var search by remember { mutableStateOf("") }
     var playlistUrl by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("M3U faylı və ya URL əlavə edin") }
+    var playlistName by remember { mutableStateOf("Mənim playlistim") }
+    var status by remember { mutableStateOf("M3U playlist əlavə edin") }
     var loading by remember { mutableStateOf(false) }
     var groupFilter by remember { mutableStateOf("Hamısı") }
+    var playerExpanded by remember { mutableStateOf(false) }
+    var addStep by remember { mutableIntStateOf(0) }
+    var sourceMode by remember { mutableStateOf("URL") }
+    var savedPlaylistNames by remember { mutableStateOf(emptyList<String>()) }
 
-    fun acceptPlaylist(text: String) {
-        context.getSharedPreferences("iptv_pro", android.content.Context.MODE_PRIVATE).edit().putString("last_m3u", text).apply()
+    val prefs = remember { context.getSharedPreferences("iptv_pro", android.content.Context.MODE_PRIVATE) }
+
+    fun acceptPlaylist(text: String, name: String = playlistName) {
         val parsed = M3uParser.parse(text)
+        if (parsed.isEmpty()) {
+            status = "Playlist oxunmadı. M3U faylının formatını və linki yoxlayın."
+            return
+        }
+        val safeName = name.ifBlank { "Playlist ${savedPlaylistNames.size + 1}" }
+        val key = "playlist_${System.currentTimeMillis()}"
+        prefs.edit().putString(key, text).putString("last_m3u", text)
+            .putString("last_playlist_name", safeName).apply()
+        savedPlaylistNames = prefs.all.keys.filter { it.startsWith("playlist_") }.mapNotNull {
+            prefs.getString(it, null)?.let { _ -> prefs.getString("${it}_name", null) }
+        }
+        // Keep a separate name record for the newly saved playlist.
+        prefs.edit().putString("${key}_name", safeName).apply()
         channels = parsed
         selectedChannel = parsed.firstOrNull()
         groupFilter = "Hamısı"
-        status = if (parsed.isEmpty()) "Playlist oxunmadı: M3U formatını yoxlayın" else "${parsed.size} kanal yükləndi"
+        search = ""
+        status = "${parsed.size} kanal uğurla əlavə edildi"
         selectedSection = 0
+        addStep = 0
     }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
                 loading = true
+                status = "Fayl oxunur..."
                 try {
                     val text = withContext(Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                             ?: error("Fayl açıla bilmədi")
                     }
-                    acceptPlaylist(text)
+                    acceptPlaylist(text, uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: playlistName)
                 } catch (e: Exception) {
                     status = "Fayl xətası: ${e.localizedMessage ?: "oxunmadı"}"
                 } finally { loading = false }
@@ -91,11 +117,19 @@ private fun IptvProHome() {
     }
 
     LaunchedEffect(Unit) {
-        val saved = context.getSharedPreferences("iptv_pro", android.content.Context.MODE_PRIVATE).getString("last_m3u", null)
-        if (!saved.isNullOrBlank()) acceptPlaylist(saved)
+        val saved = prefs.getString("last_m3u", null)
+        val lastName = prefs.getString("last_playlist_name", "Mənim playlistim") ?: "Mənim playlistim"
+        if (!saved.isNullOrBlank()) {
+            val parsed = M3uParser.parse(saved)
+            channels = parsed
+            selectedChannel = parsed.firstOrNull()
+            playlistName = lastName
+        }
+        savedPlaylistNames = prefs.all.keys.filter { it.startsWith("playlist_") && !it.endsWith("_name") }
+            .mapNotNull { prefs.getString("${it}_name", null) }
     }
 
-    val groups = remember(channels) { listOf("Hamısı") + channels.map { it.group }.distinct().sorted() }
+    val groups = remember(channels) { listOf("Hamısı") + channels.map { it.group }.filter { it.isNotBlank() }.distinct().sorted() }
     val visibleChannels = remember(channels, search, groupFilter) {
         channels.filter {
             (groupFilter == "Hamısı" || it.group == groupFilter) &&
@@ -103,133 +137,231 @@ private fun IptvProHome() {
         }
     }
 
-    Row(Modifier.fillMaxSize().background(ScreenBlack).padding(22.dp)) {
+    if (playerExpanded) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            NativePlayer(selectedChannel?.streamUrl)
+            Column(Modifier.align(Alignment.TopStart).padding(24.dp)) {
+                FocusAction("← Geri", onClick = { playerExpanded = false })
+                Spacer(Modifier.height(8.dp))
+                Text(selectedChannel?.name ?: "Canlı yayım", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        return
+    }
+
+    Row(Modifier.fillMaxSize().background(ScreenBlack).padding(20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(
-            Modifier.width(218.dp).fillMaxHeight().background(PanelBlack, RoundedCornerShape(16.dp)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            Modifier.width(205.dp).fillMaxHeight().background(PanelBlack, RoundedCornerShape(16.dp)).padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("IPTV PRO", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("ANDROID TV", color = Muted, fontSize = 11.sp)
-            Spacer(Modifier.height(14.dp))
+            Text("IPTV PRO", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("ANDROID TV", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
+            Spacer(Modifier.height(12.dp))
             sections.forEachIndexed { index, label ->
                 val active = selectedSection == index
-                Box(
-                    Modifier.fillMaxWidth().background(if (active) FocusBlue else Color.Transparent, RoundedCornerShape(9.dp))
-                        .clickable { selectedSection = index }.onFocusChanged { if (it.isFocused) selectedSection = index }
-                        .focusable().padding(horizontal = 12.dp, vertical = 13.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) { Text(label, color = Color.White, fontSize = 17.sp) }
+                FocusMenuItem(label, active) { selectedSection = index }
             }
             Spacer(Modifier.weight(1f))
-            Text(status, color = Muted, fontSize = 11.sp)
+            Text(if (channels.isEmpty()) "Playlist yoxdur" else "${channels.size} kanal • ${playlistName}", color = Muted, fontSize = 10.sp, maxLines = 2)
         }
 
-        Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp)) {
-            Text(sections[selectedSection], color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(14.dp))
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(sections[selectedSection], color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text(status, color = Muted, fontSize = 12.sp, maxLines = 1)
+            }
+            Spacer(Modifier.height(13.dp))
             when (selectedSection) {
                 0 -> {
                     if (channels.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
                                 Text("Hələ playlist əlavə edilməyib", color = Color.White, fontSize = 23.sp)
-                                Text("Playlistlər bölməsindən M3U faylı və ya URL seçin.", color = Muted, fontSize = 16.sp)
-                                Button(onClick = { selectedSection = 3 }) { Text("Playlist əlavə et") }
+                                Text("M3U linki və ya faylı əlavə edərək başlayın.", color = Muted, fontSize = 16.sp)
+                                FocusAction("＋ Playlist əlavə et", onClick = { selectedSection = 3; addStep = 0 })
                             }
                         }
                     } else {
-                        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Column(Modifier.weight(0.92f).fillMaxHeight()) {
-                                TextFieldLine(search, { search = it }, "Kanal axtar...")
-                                Spacer(Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    groups.take(5).forEach { group ->
-                                        Box(Modifier.background(if (groupFilter == group) FocusBlue else PanelBlack, RoundedCornerShape(7.dp))
-                                            .clickable { groupFilter = group }.focusable().padding(8.dp)) {
-                                            Text(group, color = Color.White, fontSize = 12.sp)
-                                        }
+                        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Column(Modifier.weight(1.02f).fillMaxHeight()) {
+                                TextFieldLine(search, { search = it }, "⌕  Kanal axtar...")
+                                Spacer(Modifier.height(9.dp))
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+                                    items(groups) { group ->
+                                        FocusChip(group, groupFilter == group) { groupFilter = group }
                                     }
                                 }
                                 Spacer(Modifier.height(8.dp))
-                                LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("KANALLAR", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("${visibleChannels.size}", color = Muted, fontSize = 11.sp)
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     items(visibleChannels, key = { it.id }) { channel ->
                                         val active = selectedChannel?.id == channel.id
-                                        Row(
-                                            Modifier.fillMaxWidth().background(if (active) FocusBlue.copy(alpha = 0.28f) else PanelBlack, RoundedCornerShape(8.dp))
-                                                .clickable { selectedChannel = channel }.onFocusChanged { if (it.isFocused) selectedChannel = channel }
-                                                .focusable().padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(channel.name, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                                            Text(channel.group, color = Muted, fontSize = 11.sp)
-                                        }
+                                        FocusChannelItem(channel.name, channel.group, active) { selectedChannel = channel }
                                     }
                                 }
                             }
-                            Column(Modifier.weight(1.08f).fillMaxHeight()) {
-                                Box(Modifier.fillMaxWidth().weight(0.66f).background(Color.Black, RoundedCornerShape(12.dp))) {
+                            Column(Modifier.weight(1.12f).fillMaxHeight()) {
+                                Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(12.dp)).border(1.dp, DividerDark, RoundedCornerShape(12.dp))) {
                                     if (selectedChannel != null) NativePlayer(selectedChannel?.streamUrl)
                                     else Text("Kanal seçin", color = Muted, modifier = Modifier.align(Alignment.Center))
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                Text(selectedChannel?.name ?: "Canlı yayım", color = Color.White, fontSize = 20.sp)
-                                Text(selectedChannel?.group ?: "Kanal siyahısı boşdur", color = Muted, fontSize = 13.sp)
-                                Spacer(Modifier.weight(0.34f))
+                                Spacer(Modifier.height(9.dp))
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(selectedChannel?.name ?: "Canlı yayım", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text(selectedChannel?.group ?: "Kanal qrupu", color = Muted, fontSize = 12.sp)
+                                    }
+                                    FocusAction("⛶ Böyüt", onClick = { playerExpanded = true })
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                Text("OK: kanal seç • ⛶: tam ekran", color = Muted, fontSize = 11.sp)
                             }
                         }
                     }
                 }
                 3 -> {
-                    Column(Modifier.fillMaxWidth().background(PanelBlack, RoundedCornerShape(14.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("M3U playlist əlavə et", color = Color.White, fontSize = 21.sp)
-                        Text("Cihazdan .m3u / .m3u8 faylı seçin və ya açıq playlist URL daxil edin.", color = Muted, fontSize = 14.sp)
-                        Button(onClick = { filePicker.launch(arrayOf("*/*")) }, enabled = !loading) { Text("Fayl seç") }
-                        Text("və ya URL", color = Muted, fontSize = 14.sp)
-                        TextFieldLine(playlistUrl, { playlistUrl = it }, "https://...")
-                        Button(onClick = {
-                            val target = playlistUrl.trim()
-                            if (!target.startsWith("https://") && !target.startsWith("http://")) {
-                                status = "Düzgün http/https URL daxil edin"
-                            } else {
-                                scope.launch {
-                                    loading = true
-                                    status = "Playlist yüklənir..."
-                                    try {
-                                        val body = withContext(Dispatchers.IO) {
-                                            URL(target).openConnection().apply {
-                                                connectTimeout = 15000
-                                                readTimeout = 20000
-                                                setRequestProperty("User-Agent", "IPTVPro/1.0 AndroidTV")
-                                            }.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    Column(Modifier.fillMaxWidth().background(PanelBlack, RoundedCornerShape(14.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(if (addStep == 0) "Playlist əlavə et" else "Playlist məlumatları", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text("ADDIM ${addStep + 1}/2", color = Muted, fontSize = 11.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FocusChip("M3U URL", sourceMode == "URL") { sourceMode = "URL" }
+                            FocusChip("Fayl", sourceMode == "Fayl") { sourceMode = "Fayl" }
+                        }
+                        if (addStep == 0) {
+                            Text("M3U playlist ünvanını daxil edin və ya cihazdan fayl seçin.", color = Muted, fontSize = 14.sp)
+                            if (sourceMode == "URL") {
+                                Text("Playlist URL", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                TextFieldLine(playlistUrl, { playlistUrl = it }, "http:// və ya https://")
+                                Text("Nümunə: https://example.com/playlist.m3u", color = Muted, fontSize = 11.sp)
+                                FocusAction(if (loading) "Yüklənir..." else "Davam et", enabled = !loading) {
+                                    val target = playlistUrl.trim()
+                                    if (!target.startsWith("https://") && !target.startsWith("http://")) {
+                                        status = "Düzgün http/https ünvanı daxil edin"
+                                    } else {
+                                        scope.launch {
+                                            loading = true
+                                            status = "Playlist yoxlanılır..."
+                                            try {
+                                                val body = withContext(Dispatchers.IO) {
+                                                    URL(target).openConnection().apply {
+                                                        connectTimeout = 15000
+                                                        readTimeout = 25000
+                                                        setRequestProperty("User-Agent", "IPTVPro/1.0 AndroidTV")
+                                                    }.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                                }
+                                                val parsed = M3uParser.parse(body)
+                                                if (parsed.isEmpty()) status = "Bu URL-dən kanal tapılmadı"
+                                                else {
+                                                    playlistName = target.substringAfterLast('/').substringBefore('?').ifBlank { "M3U playlist" }
+                                                    acceptPlaylist(body, playlistName)
+                                                }
+                                            } catch (e: Exception) {
+                                                status = "URL açıla bilmədi: ${e.localizedMessage ?: "əlaqəni yoxlayın"}"
+                                            } finally { loading = false }
                                         }
-                                        acceptPlaylist(body)
-                                    } catch (e: Exception) {
-                                        status = "URL xətası: ${e.localizedMessage ?: "əlaqə alınmadı"}"
-                                    } finally { loading = false }
+                                    }
                                 }
+                            } else {
+                                Text("Cihazdan M3U faylı seçin", color = Color.White, fontSize = 14.sp)
+                                FocusAction("Fayl seç (.m3u / .m3u8)", enabled = !loading) { filePicker.launch(arrayOf("*/*")) }
                             }
-                        }, enabled = !loading) { Text(if (loading) "Yüklənir..." else "URL-dən yüklə") }
-                        Text(status, color = Muted, fontSize = 13.sp)
-                        Text("${channels.size} kanal yaddaşda", color = Color.White, fontSize = 14.sp)
+                        } else {
+                            Text("Playlist adı", color = Color.White, fontSize = 14.sp)
+                            TextFieldLine(playlistName, { playlistName = it }, "Mənim playlistim")
+                            FocusAction("Yadda saxla və kanalları aç", onClick = { selectedSection = 0 })
+                        }
+                        Text(status, color = Muted, fontSize = 12.sp)
+                        Text("M3U və M3U8 formatları dəstəklənir. Yayım linkləri provayder tərəfindən açıq olmalıdır.", color = Muted, fontSize = 11.sp)
                     }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Əlavə edilmiş playlistlər", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    if (savedPlaylistNames.isEmpty()) Text("Hələ yadda saxlanmış playlist yoxdur.", color = Muted, fontSize = 13.sp)
+                    else savedPlaylistNames.forEach { Text("•  $it", color = Color.White, fontSize = 14.sp) }
                 }
                 1 -> Placeholder("EPG/XMLTV bələdçisi növbəti modulda qoşulacaq.")
-                2 -> Placeholder("Filmlər: provayder mənbələri və kataloq inteqrasiyası növbəti mərhələdə.")
+                2 -> Placeholder("Filmlər kataloqu və provayder inteqrasiyası növbəti mərhələdə.")
                 4 -> Placeholder("Yazılar: real yazma yalnız cihaz və yayım mənbəyi dəstəklədikdə aktiv ediləcək.")
-                else -> Placeholder("Tətbiq parametrləri")
+                else -> Placeholder("Ayarlar və tətbiq seçimləri")
             }
-            Spacer(Modifier.height(8.dp))
-            Text("Pult: ox düymələri • OK: seç • BACK: geri", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            Text("Pult: ox düymələri ilə hərəkət • OK: seç • BACK: geri", color = Muted, fontSize = 11.sp)
         }
     }
 }
 
 @Composable
+private fun FocusMenuItem(label: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val highlighted = focused
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (highlighted) FocusWhite else if (selected) FocusBlue.copy(alpha = 0.24f) else Color.Transparent, RoundedCornerShape(9.dp))
+            .border(if (highlighted) 1.dp else 0.dp, if (highlighted) FocusWhite else Color.Transparent, RoundedCornerShape(9.dp))
+            .clickable { onClick() }.onFocusChanged { focused = it.isFocused }.focusable()
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = if (highlighted) Color.Black else Color.White, fontSize = 16.sp, fontWeight = if (selected || highlighted) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+@Composable
+private fun FocusChannelItem(name: String, group: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (focused) FocusWhite else if (selected) FocusBlue.copy(alpha = 0.28f) else PanelBlack, RoundedCornerShape(8.dp))
+            .border(if (focused) 1.dp else 0.dp, if (focused) FocusWhite else Color.Transparent, RoundedCornerShape(8.dp))
+            .clickable { onClick() }.onFocusChanged { focused = it.isFocused }.focusable()
+            .padding(horizontal = 11.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(name, color = if (focused) Color.Black else Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
+        if (group.isNotBlank()) Text(group, color = if (focused) Color.DarkGray else Muted, fontSize = 10.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun FocusChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier.background(if (focused) FocusWhite else if (selected) FocusBlue else PanelBlack, RoundedCornerShape(8.dp))
+            .border(if (focused) 1.dp else 0.dp, if (focused) FocusWhite else Color.Transparent, RoundedCornerShape(8.dp))
+            .clickable { onClick() }.onFocusChanged { focused = it.isFocused }.focusable()
+            .padding(horizontal = 11.dp, vertical = 8.dp)
+    ) {
+        Text(label, color = if (focused) Color.Black else Color.White, fontSize = 12.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+    }
+}
+
+@Composable
+private fun FocusAction(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier.background(if (focused) FocusWhite else FocusBlue, RoundedCornerShape(9.dp))
+            .border(if (focused) 2.dp else 0.dp, if (focused) FocusWhite else Color.Transparent, RoundedCornerShape(9.dp))
+            .clickable(enabled = enabled) { onClick() }.onFocusChanged { focused = it.isFocused }.focusable(enabled)
+            .padding(horizontal = 17.dp, vertical = 11.dp)
+    ) {
+        Text(label, color = if (focused) Color.Black else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 private fun TextFieldLine(value: String, onValue: (String) -> Unit, hint: String) {
-    Row(Modifier.fillMaxWidth().background(Color(0xFF1A1D24), RoundedCornerShape(8.dp)).padding(12.dp)) {
-        Box {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF1A1D24), RoundedCornerShape(8.dp)).border(1.dp, DividerDark, RoundedCornerShape(8.dp)).padding(13.dp)) {
+        Box(Modifier.fillMaxWidth()) {
             if (value.isEmpty()) Text(hint, color = Muted, fontSize = 15.sp)
-            BasicTextField(value, onValue, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp))
+            BasicTextField(value, onValue, singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = TextStyle(color = Color.White, fontSize = 15.sp))
         }
     }
 }
