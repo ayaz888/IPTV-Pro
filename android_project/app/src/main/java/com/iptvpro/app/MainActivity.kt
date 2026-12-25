@@ -64,6 +64,7 @@ private fun IptvProHome() {
     var groupFilter by remember { mutableStateOf("Hamısı") }
 
     fun acceptPlaylist(text: String) {
+        context.getSharedPreferences("iptv_pro", android.content.Context.MODE_PRIVATE).edit().putString("last_m3u", text).apply()
         val parsed = M3uParser.parse(text)
         channels = parsed
         selectedChannel = parsed.firstOrNull()
@@ -87,6 +88,11 @@ private fun IptvProHome() {
                 } finally { loading = false }
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        val saved = context.getSharedPreferences("iptv_pro", android.content.Context.MODE_PRIVATE).getString("last_m3u", null)
+        if (!saved.isNullOrBlank()) acceptPlaylist(saved)
     }
 
     val groups = remember(channels) { listOf("Hamısı") + channels.map { it.group }.distinct().sorted() }
