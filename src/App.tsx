@@ -40,7 +40,7 @@ function moveFocusWithDpad(action: RemoteAction): boolean {
     : null;
 
   // Keep normal text editing and native select behaviour.
-  if (active?.tagName === 'SELECT' || active?.tagName === 'TEXTAREA') return false;
+  if (active?.tagName === 'TEXTAREA') return false;
   if (active?.tagName === 'INPUT' && (action === 'LEFT' || action === 'RIGHT')) {
     return false;
   }
