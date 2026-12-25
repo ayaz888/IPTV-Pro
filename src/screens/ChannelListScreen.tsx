@@ -27,11 +27,11 @@ function formatHHMM(ts: number): string {
 
 /**
  * Image 03 exact layout:
- * - Left #080808 sidebar with logo + 8 categories only
- * - Right pure #050505 area:
+ * - Left #16181C sidebar with logo + 8 categories only
+ * - Right pure #121417 area:
  *   - Compact top-right: Search + Clock (21:48) + Menu trigger
  *   - Upper-right wide 16:9 mini live preview with dark bottom scrim (title left, time right)
- *   - Lower-right flush compact stacked rows: 001 | Logo | Name (solid #0878F9 selected row)
+ *   - Lower-right flush compact stacked rows: 001 | Logo | Name (solid #E8EAED selected row)
  */
 export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
   activeCategory,
@@ -141,7 +141,7 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
   }, [programmes, previewChannel]);
 
   return (
-    <div className="flex h-full w-full bg-[#050505] text-white overflow-hidden">
+    <div className="flex h-full w-full bg-[#121417] text-white overflow-hidden">
       <Sidebar
         activeCategory={activeCategory}
         activeScreen="channels"
@@ -149,12 +149,12 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
         onNavigate={onNavigate}
       />
 
-      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#050505] overflow-hidden">
+      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#121417] overflow-hidden">
         {/* Minimal top-right bar matching Image 03 (Search + Clock) */}
         <header className="px-6 py-3 flex items-center justify-end gap-4 shrink-0">
           {searchOpen ? (
-            <div className="mr-auto flex items-center gap-2 bg-[#111111] border border-[#0878F9] rounded-[6px] px-3 py-1.5 w-[260px]">
-              <Search className="w-4 h-4 text-[#A8A8A8] shrink-0" />
+            <div className="mr-auto flex items-center gap-2 bg-[#1A1D21] border border-[#E8EAED] rounded-[6px] px-3 py-1.5 w-[260px]">
+              <Search className="w-4 h-4 text-[#9AA0A6] shrink-0" />
               <input
                 autoFocus
                 type="text"
@@ -172,7 +172,7 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
                   setQuery('');
                   setSearchOpen(false);
                 }}
-                className="text-[#A8A8A8] hover:text-white"
+                className="text-[#9AA0A6] hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -183,7 +183,7 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
             type="button"
             data-tv-focusable="true"
             onClick={onOpenMenu}
-            className="p-1.5 rounded-[5px] text-[#A8A8A8] hover:text-white hover:bg-[#171717]"
+            className="p-1.5 rounded-[5px] text-[#9AA0A6] hover:text-white hover:bg-[#252930]"
             aria-label="Bütün ekranlar"
             title="Bütün ekranlar (M)"
           >
@@ -193,7 +193,7 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
             type="button"
             data-tv-focusable="true"
             onClick={() => setSearchOpen((v) => !v)}
-            className="p-1.5 rounded-[5px] text-[#E5E5E5] hover:bg-[#171717]"
+            className="p-1.5 rounded-[5px] text-[#E5E5E5] hover:bg-[#252930]"
             aria-label="Axtarış"
           >
             <Search className="w-6 h-6" />
@@ -208,7 +208,7 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
         {/* Upper-right wide mini live preview player (~44% height) matching Image 03 */}
         <div className="px-5 pb-3 shrink-0 h-[44%] min-h-[220px] max-h-[320px]">
           <div
-            className="relative w-full h-full bg-[#111111] rounded-[6px] overflow-hidden cursor-pointer border border-[#1f1f1f]"
+            className="relative w-full h-full bg-[#1A1D21] rounded-[6px] overflow-hidden cursor-pointer border border-[#1f1f1f]"
             onClick={() => previewChannel && onOpenFullscreen(previewChannel)}
           >
             <VideoPlayerEngine
@@ -263,8 +263,8 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
                 aria-selected={isFocused}
                 className={`flex items-center gap-5 px-4 h-[58px] cursor-pointer transition-colors ${
                   isFocused
-                    ? 'bg-[#0878F9] text-white rounded-[6px]'
-                    : 'bg-[#050505] hover:bg-[#111111] text-white border-b border-[#191919]'
+                    ? 'bg-[#E8EAED] text-[#121417] rounded-[6px]'
+                    : 'bg-[#121417] hover:bg-[#1A1D21] text-white border-b border-[#191919]'
                 }`}
               >
                 <span
@@ -281,7 +281,7 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
           })}
 
           {filteredChannels.length === 0 && (
-            <div className="py-10 text-center text-[14px] text-[#A8A8A8]">
+            <div className="py-10 text-center text-[14px] text-[#9AA0A6]">
               Uyğun kanal tapılmadı.
             </div>
           )}
