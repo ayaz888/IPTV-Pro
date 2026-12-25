@@ -6,7 +6,7 @@ import { CategoryId, Channel, EpgProgramme } from '../types/iptv';
 export function inferCategory(group: string, name: string): CategoryId {
   const hay = `${group} ${name}`.toLowerCase();
 
-  if (/(kino|film|movie|cinema|dizi|series|serial|cinema|hd film|кино|фильм|сериал)/i.test(hay)) {
+  if (/(kino|film|movie|cinema|dizi|series|serial|hd film|кино|фильм|сериал|tv1000|dom kino|кинопремьера|kinopremyera)/i.test(hay)) {
     return 'movies';
   }
   if (/(xəbər|xeber|news|haber|novosti|новост|info|real tv|baku tv|tv24|cnn|bbc|euronews|вести|рбк)/i.test(hay)) {

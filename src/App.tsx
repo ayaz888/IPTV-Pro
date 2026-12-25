@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
   INITIAL_RECORDINGS,
@@ -54,9 +54,16 @@ export default function App() {
   const [history, setHistory] = useState<ScreenId[]>([]);
   const [activeCategory, setActiveCategory] = useState<CategoryId>('all');
 
-  const [playlists, setPlaylists] = useState<Playlist[]>(() =>
-    storage.getPlaylists(SAMPLE_PLAYLISTS)
-  );
+  const [playlists, setPlaylists] = useState<Playlist[]>(() => {
+    const stored = storage.getPlaylists(SAMPLE_PLAYLISTS);
+    // Migrate existing installs by adding maintained Azerbaijani, Russian and Turkish playlists once.
+    const missing = SAMPLE_PLAYLISTS.filter(
+      (candidate) =>
+        ['iptv_org_az', 'iptv_org_ru', 'turkiye_daily_free'].includes(candidate.id) &&
+        !stored.some((playlist) => playlist.id === candidate.id)
+    );
+    return missing.length ? [...stored, ...missing] : stored;
+  });
   const [allChannels, setAllChannels] = useState<Channel[]>(() =>
     storage.getChannels(SAMPLE_CHANNELS)
   );
@@ -85,6 +92,7 @@ export default function App() {
   const [initialVodItem, setInitialVodItem] = useState<VodItem | null>(null);
   const [clockText, setClockText] = useState<string>(getClockString);
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
+  const refreshingPlaylistIdsRef = useRef<Set<string>>(new Set());
   const [epgLoading, setEpgLoading] = useState(false);
   const [epgError, setEpgError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -269,11 +277,14 @@ export default function App() {
     async (id: string) => {
       const target = playlists.find((p) => p.id === id);
       if (!target) return;
+      // Prevent overlapping refreshes of the same playlist while allowing different playlists to refresh together.
+      if (refreshingPlaylistIdsRef.current.has(id)) return;
       if (target.isSample || target.type === 'm3u_file') {
         showToast('Yalnız URL və ya Xtream playlistləri onlayn yenilənə bilər.');
         return;
       }
 
+      refreshingPlaylistIdsRef.current.add(id);
       setRefreshingId(id);
       try {
         if (target.type === 'm3u_url' && target.url) {
@@ -341,11 +352,37 @@ export default function App() {
         );
         showToast(`Xəta (${target.name}): ${msg}`);
       } finally {
-        setRefreshingId(null);
+        refreshingPlaylistIdsRef.current.delete(id);
+        setRefreshingId((current) => {
+          if (current !== id) return current;
+          const stillRefreshing = Array.from(refreshingPlaylistIdsRef.current);
+          return stillRefreshing.length ? stillRefreshing[stillRefreshing.length - 1] : null;
+        });
       }
     },
     [playlists, xtreamAccounts, showToast]
   );
+
+  // Refresh maintained Azerbaijani, Russian and Turkish public playlists at startup and every 24 hours.
+  // A failed refresh leaves the previously loaded channel list intact.
+  useEffect(() => {
+    if (!settings.autoRefreshEnabled) return;
+    const maintainedIds = ['iptv_org_az', 'iptv_org_ru', 'turkiye_daily_free'];
+    const maintainedPlaylists = playlists.filter(
+      (playlist) => maintainedIds.includes(playlist.id) && playlist.enabled && playlist.type === 'm3u_url'
+    );
+    if (!maintainedPlaylists.length) return;
+    const firstRefresh = window.setTimeout(() => {
+      maintainedPlaylists.forEach((playlist) => void handleRefreshPlaylist(playlist.id));
+    }, 1500);
+    const dailyRefresh = window.setInterval(() => {
+      maintainedPlaylists.forEach((playlist) => void handleRefreshPlaylist(playlist.id));
+    }, 24 * 60 * 60 * 1000);
+    return () => {
+      window.clearTimeout(firstRefresh);
+      window.clearInterval(dailyRefresh);
+    };
+  }, []);
 
   const handleRenamePlaylist = useCallback((id: string, newName: string) => {
     setPlaylists((prev) => prev.map((p) => (p.id === id ? { ...p, name: newName } : p)));
