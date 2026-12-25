@@ -39,16 +39,17 @@ export const VodScreen: React.FC<VodScreenProps> = ({
   const [selectedItem, setSelectedItem] = useState<VodItem | null>(initialSelectedVod);
   const [playingStreamUrl, setPlayingStreamUrl] = useState<string | null>(null);
   const [playingTitle, setPlayingTitle] = useState('');
+  const [languageFilter, setLanguageFilter] = useState<'all' | 'TR' | 'RU'>('all');
 
   const watchSet = useMemo(() => new Set(watchlistIds), [watchlistIds]);
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return vodItems;
-    const q = query.toLowerCase();
-    return vodItems.filter(
-      (v) => v.title.toLowerCase().includes(q) || v.genre.toLowerCase().includes(q)
+    const q = query.trim().toLowerCase();
+    return vodItems.filter((v) =>
+      (languageFilter === 'all' || v.language === languageFilter) &&
+      (!q || v.title.toLowerCase().includes(q) || v.genre.toLowerCase().includes(q))
     );
-  }, [vodItems, query]);
+  }, [vodItems, query, languageFilter]);
 
   return (
     <div className="flex h-full w-full bg-[#050505] text-white overflow-hidden">
@@ -62,7 +63,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
       <main className="flex-1 flex flex-col min-w-0 h-full bg-[#050505] overflow-y-auto px-7 pt-5 pb-8">
         {/* Top row matching Image 11 */}
         <div className="flex items-center justify-between gap-4 mb-5 shrink-0">
-          <h1 className="text-[28px] font-semibold text-white">Filmlər</h1>
+          <h1 className="text-[28px] font-semibold text-white">Filmlər və seriallar</h1>
 
           <div className="flex items-center gap-2.5">
             {searchOpen ? (
@@ -119,7 +120,15 @@ export const VodScreen: React.FC<VodScreenProps> = ({
           </div>
         </div>
 
-        {/* Exact 5-column poster grid matching Image 11 */}
+        <div className="flex items-center gap-2 mb-4 shrink-0">
+          {([{ id: 'all', label: 'Hamısı' }, { id: 'TR', label: 'Türk' }, { id: 'RU', label: 'Rus' }] as const).map((item) => (
+            <button key={item.id} type="button" data-tv-focusable="true" onClick={() => setLanguageFilter(item.id)}
+              className={`px-4 py-2 rounded-[5px] text-[13px] font-medium border ${languageFilter === item.id ? 'bg-[#0878F9] border-[#0878F9] text-white' : 'bg-[#111] border-[#292929] text-[#bbb]'}`}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        {/* Poster grid; metadata posters are populated from TMDB when an API key is configured. */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           {filtered.map((item) => {
             const saved = watchSet.has(item.id);
