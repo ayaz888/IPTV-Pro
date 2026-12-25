@@ -384,6 +384,7 @@ private fun IptvProHome() {
                             }
                         }
                     }
+                }
                 8 -> {
                     val channel = selectedChannel
                     val now = System.currentTimeMillis()
