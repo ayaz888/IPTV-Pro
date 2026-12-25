@@ -106,7 +106,7 @@ export function HomeScreen({
   const groups = useMemo(() => {
     const counts = new Map<string, number>();
     for (const ch of channels) {
-      counts.set(ch.group, (counts.get(ch.group) || 0) + 1);
+      const groupName = normalizeGroupName(ch.group);\n      counts.set(groupName, (counts.get(groupName) || 0) + 1);
     }
     const preferredOrder = ['Azərbaycan', 'Türkiyə', 'Rusiya'];
     const sortedNames = Array.from(counts.keys()).sort((a, b) => {
@@ -137,11 +137,11 @@ export function HomeScreen({
         effectiveGroup !== ALL_GROUP &&
         effectiveGroup !== FAV_GROUP &&
         effectiveGroup !== REC_GROUP &&
-        ch.group !== effectiveGroup
+        normalizeGroupName(ch.group) !== effectiveGroup
       ) {
         return false;
       }
-      if (q && !ch.name.toLowerCase().includes(q) && !ch.group.toLowerCase().includes(q)) {
+      if (q && !ch.name.toLowerCase().includes(q) && !normalizeGroupName(ch.group).toLowerCase().includes(q)) {
         return false;
       }
       return true;
