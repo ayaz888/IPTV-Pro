@@ -1,85 +1,73 @@
 @import "tailwindcss";
 
 @theme {
-  --color-aura-bg: #050505;
-  --color-aura-sidebar: #080808;
-  --color-aura-panel: #111111;
-  --color-aura-panel-alt: #171717;
-  --color-aura-blue: #0878F9;
-  --color-aura-blue-hover: #1a84ff;
-  --color-aura-text: #FFFFFF;
-  --color-aura-muted: #A8A8A8;
-  --color-aura-border: #292929;
+  --color-aura-bg: #121417;
+  --color-aura-sidebar: #16181C;
+  --color-aura-panel: #1A1D21;
+  --color-aura-panel-alt: #252930;
+  --color-aura-blue: #E8EAED;
+  --color-aura-blue-hover: #2D323B;
+  --color-aura-text: #F1F3F5;
+  --color-aura-muted: #9AA0A6;
+  --color-aura-border: #31363F;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  color-scheme: dark;
+  --tv-bg: #121417;
+  --tv-rail: #16181C;
+  --tv-panel: #1A1D21;
+  --tv-card: #252930;
+  --tv-hover: #2D323B;
+  --tv-divider: #31363F;
+  --tv-focus: #E8EAED;
+  --tv-focus-ring: #FFFFFF;
+  --tv-text: #F1F3F5;
+  --tv-muted: #9AA0A6;
+  --tv-blue: #4A90E2;
+}
+
 @layer base {
-  html,
-  body,
-  #root {
+  html, body, #root {
     height: 100%;
     width: 100%;
+    min-height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #050505;
-    color: #FFFFFF;
+    background: var(--tv-bg);
+    color: var(--tv-text);
     font-family: "Manrope", system-ui, -apple-system, sans-serif;
   }
-
-  * {
-    box-sizing: border-box;
-    border-color: #292929;
-  }
-
-  /* Subtle dark scrollbars for TV lists */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: #080808;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: #292929;
-    border-radius: 3px;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: #3d3d3d;
-  }
-
-  /* Clear D-pad / keyboard focus styling */
-  button:focus-visible,
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible,
-  a:focus-visible {
-    outline: 2px solid #0878F9;
+  * { box-sizing: border-box; border-color: var(--tv-divider); }
+  body { overscroll-behavior: none; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--tv-rail); }
+  ::-webkit-scrollbar-thumb { background: #454B55; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #68717D; }
+  button:focus-visible, input:focus-visible, select:focus-visible,
+  textarea:focus-visible, a:focus-visible, [tabindex]:focus-visible,
+  [data-tv-focusable="true"]:focus-visible {
+    outline: 2px solid var(--tv-focus-ring);
     outline-offset: 2px;
+    box-shadow: 0 0 0 1px rgba(232,234,237,.55);
   }
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.tv-focus-active { background: var(--tv-focus) !important; color: #121417 !important; }
+.tv-focus-ring { box-shadow: 0 0 0 2px var(--tv-focus-ring) !important; }
+.tv-playing-accent { color: #64B5F6; }
+.tv-timeline-accent { background: var(--tv-blue); }
 
-.tv-focus-active {
-  background-color: #0878F9;
-  color: #FFFFFF;
+@media (min-width: 1280px) {
+  html, body, #root { min-width: 960px; }
 }
-
-.tv-focus-ring {
-  box-shadow: 0 0 0 2px #0878F9;
+@media (orientation: landscape) and (max-height: 600px) {
+  html { font-size: 90%; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
