@@ -30,10 +30,10 @@ function formatHHMM(ts: number): string {
 
 /**
  * Image 02 exact layout:
- * - Left #080808 sidebar with logo + 8 categories only
- * - Right pure #050505 EPG grid:
+ * - Left #16181C sidebar with logo + 8 categories only
+ * - Right pure #121417 EPG grid:
  *   - Compact top bar: [Bu gün ▾] above channel column, 21:00 / 21:30 / 22:00... above timeline
- *   - Tight 50px rows: 001 | Logo | Channel Name | Current Programme (solid #0878F9 when focused) | Next Programme
+ *   - Tight 50px rows: 001 | Logo | Channel Name | Current Programme (solid #E8EAED when focused) | Next Programme
  */
 export const EpgScreen: React.FC<EpgScreenProps> = ({
   activeCategory,
@@ -107,7 +107,7 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
             });
 
   return (
-    <div className="flex h-full w-full bg-[#050505] text-white overflow-hidden">
+    <div className="flex h-full w-full bg-[#121417] text-white overflow-hidden">
       <Sidebar
         activeCategory={activeCategory}
         activeScreen="epg"
@@ -115,38 +115,38 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
         onNavigate={onNavigate}
       />
 
-      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#050505] overflow-hidden">
+      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#121417] overflow-hidden">
         {/* Compact aligned EPG table matching Image 02 */}
         <div className="flex-1 overflow-auto relative">
           <div style={{ minWidth: `${310 + SLOT_COUNT * SLOT_WIDTH}px` }}>
             {/* Top Header row directly matching Image 02 */}
-            <div className="sticky top-0 z-20 flex items-center bg-[#050505] border-b border-[#242424] h-[68px]">
-              <div className="sticky left-0 z-30 w-[310px] shrink-0 px-5 bg-[#050505] border-r border-[#1a1a1a] flex items-center justify-between gap-2 h-full">
+            <div className="sticky top-0 z-20 flex items-center bg-[#121417] border-b border-[#242424] h-[68px]">
+              <div className="sticky left-0 z-30 w-[310px] shrink-0 px-5 bg-[#121417] border-r border-[#1a1a1a] flex items-center justify-between gap-2 h-full">
                 <button
                   type="button"
                   data-tv-focusable="true"
                   onClick={() => setDayOffset((d) => (d >= 2 ? 0 : d + 1))}
-                  className="inline-flex items-center gap-2.5 px-4 py-2 rounded-[6px] bg-[#0e0e0e] border border-[#292929] hover:border-[#0878F9] text-[18px] font-medium text-white whitespace-nowrap"
+                  className="inline-flex items-center gap-2.5 px-4 py-2 rounded-[6px] bg-[#0e0e0e] border border-[#31363F] hover:border-[#E8EAED] text-[18px] font-medium text-white whitespace-nowrap"
                 >
                   <span>{dayLabel}</span>
-                  <ChevronDown className="w-5 h-5 text-[#A8A8A8]" />
+                  <ChevronDown className="w-5 h-5 text-[#9AA0A6]" />
                 </button>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     data-tv-focusable="true"
                     onClick={() => setEpgModalOpen(true)}
-                    className="p-2 rounded-[4px] hover:bg-[#171717] text-[#A8A8A8] hover:text-white"
+                    className="p-2 rounded-[4px] hover:bg-[#252930] text-[#9AA0A6] hover:text-white"
                     title="XMLTV EPG yenilə"
                     aria-label="XMLTV EPG yenilə"
                   >
-                    <RefreshCw className={`w-5 h-5 ${epgLoading ? 'animate-spin text-[#0878F9]' : ''}`} />
+                    <RefreshCw className={`w-5 h-5 ${epgLoading ? 'animate-spin text-[#E8EAED]' : ''}`} />
                   </button>
                   <button
                     type="button"
                     data-tv-focusable="true"
                     onClick={onOpenMenu}
-                    className="p-2 rounded-[4px] hover:bg-[#171717] text-[#A8A8A8] hover:text-white"
+                    className="p-2 rounded-[4px] hover:bg-[#252930] text-[#9AA0A6] hover:text-white"
                     title="Bütün ekranlar"
                     aria-label="Bütün ekranlar"
                   >
@@ -167,7 +167,7 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
                 ))}
                 {nowLinePercent !== null && (
                   <div
-                    className="absolute top-0 bottom-0 w-[2px] bg-[#0878F9] pointer-events-none"
+                    className="absolute top-0 bottom-0 w-[2px] bg-[#E8EAED] pointer-events-none"
                     style={{ left: `${nowLinePercent}%` }}
                   />
                 )}
@@ -193,7 +193,7 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
                       else setSelectedChannelId(ch.id);
                     }}
                     className={`sticky left-0 z-10 w-[310px] shrink-0 px-5 flex items-center gap-4 border-r border-[#1c1c1c] text-left transition-colors ${
-                      isSelected ? 'bg-[#0e1014]' : 'bg-[#050505] hover:bg-[#111111]'
+                      isSelected ? 'bg-[#0e1014]' : 'bg-[#121417] hover:bg-[#1A1D21]'
                     }`}
                   >
                     <span className="font-mono text-[19px] text-[#E5E5E5] w-10 tabular-nums shrink-0">
@@ -207,12 +207,12 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
 
                   {/* Timeline cells */}
                   <div
-                    className="relative flex bg-[#050505]"
+                    className="relative flex bg-[#121417]"
                     style={{ width: `${SLOT_COUNT * SLOT_WIDTH}px` }}
                   >
                     {nowLinePercent !== null && (
                       <div
-                        className="absolute top-0 bottom-0 w-[2px] bg-[#0878F9]/60 pointer-events-none z-10"
+                        className="absolute top-0 bottom-0 w-[2px] bg-[#E8EAED]/60 pointer-events-none z-10"
                         style={{ left: `${nowLinePercent}%` }}
                       />
                     )}
@@ -229,15 +229,15 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
                           style={{ width: `${SLOT_WIDTH}px` }}
                           className={`shrink-0 h-full px-5 flex items-center text-[18px] text-left border-r border-[#1c1c1c] truncate transition-colors ${
                             isSelected
-                              ? 'bg-[#0878F9] text-white font-medium'
-                              : 'bg-[#0c0c0c] text-[#D4D4D4] hover:bg-[#171717]'
+                              ? 'bg-[#E8EAED] text-[#121417] font-medium'
+                              : 'bg-[#0c0c0c] text-[#D4D4D4] hover:bg-[#252930]'
                           }`}
                         >
                           <span className="truncate">
                             {epgUrl ? 'Məlumat yoxdur' : 'XMLTV yüklənməyib'}
                           </span>
                         </button>
-                        <div className="flex-1 h-full px-5 flex items-center text-[17.5px] text-[#9A9A9A] bg-[#080808]">
+                        <div className="flex-1 h-full px-5 flex items-center text-[17.5px] text-[#9A9A9A] bg-[#16181C]">
                           <span>{ch.group}</span>
                         </div>
                       </>
@@ -265,16 +265,16 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
                               left: `${leftPct}%`,
                               width: `${Math.max(widthPct, 2)}%`,
                             }}
-                            className={`absolute top-0 bottom-0 px-5 flex items-center justify-between gap-2 text-left border-r border-[#292929] transition-colors overflow-hidden ${
+                            className={`absolute top-0 bottom-0 px-5 flex items-center justify-between gap-2 text-left border-r border-[#31363F] transition-colors overflow-hidden ${
                               isFocused
-                                ? 'bg-[#0878F9] text-white z-20 font-medium'
-                                : 'bg-[#0c0c0c] text-[#E5E5E5] hover:bg-[#171717]'
+                                ? 'bg-[#E8EAED] text-[#121417] z-20 font-medium'
+                                : 'bg-[#0c0c0c] text-[#E5E5E5] hover:bg-[#252930]'
                             }`}
                           >
                             <span className="text-[18px] truncate">{prog.title}</span>
                             <span
                               className={`text-[14px] tabular-nums shrink-0 ${
-                                isFocused ? 'text-white/85' : 'text-[#A8A8A8]'
+                                isFocused ? 'text-white/85' : 'text-[#9AA0A6]'
                               }`}
                             >
                               {formatHHMM(prog.start)}
@@ -294,9 +294,9 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
       {/* XMLTV URL Modal (keeps main EPG grid completely clean and faithful to Image 02) */}
       {epgModalOpen && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-[460px] bg-[#111111] border border-[#292929] rounded-[8px] p-6 space-y-4">
+          <div className="w-full max-w-[460px] bg-[#1A1D21] border border-[#31363F] rounded-[8px] p-6 space-y-4">
             <h3 className="text-[18px] font-semibold text-white">XMLTV EPG ünvanı</h3>
-            <p className="text-[13px] text-[#A8A8A8]">
+            <p className="text-[13px] text-[#9AA0A6]">
               Saxta proqram vaxtları göstərilmir. Real EPG cədvəli üçün XMLTV fayl ünvanını daxil edin.
             </p>
             <input
@@ -304,14 +304,14 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
               value={draftUrl}
               onChange={(e) => setDraftUrl(e.target.value)}
               placeholder="https://example.com/epg.xml"
-              className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-[14px] text-white outline-none font-mono"
+              className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#252930] border border-[#31363F] focus:border-[#E8EAED] text-[14px] text-white outline-none font-mono"
             />
             {epgError && <p className="text-[12.5px] text-[#ef4444]">{epgError}</p>}
             <div className="flex justify-end gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => setEpgModalOpen(false)}
-                className="px-4 py-2 rounded-[5px] hover:bg-[#171717] text-[#E5E5E5] text-[14px]"
+                className="px-4 py-2 rounded-[5px] hover:bg-[#252930] text-[#E5E5E5] text-[14px]"
               >
                 Bağla
               </button>
@@ -322,7 +322,7 @@ export const EpgScreen: React.FC<EpgScreenProps> = ({
                   setEpgModalOpen(false);
                 }}
                 disabled={epgLoading}
-                className="px-5 py-2 rounded-[5px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[14px] font-semibold"
+                className="px-5 py-2 rounded-[5px] bg-[#E8EAED] hover:bg-[#2D323B] text-white text-[14px] font-semibold"
               >
                 Yüklə
               </button>
