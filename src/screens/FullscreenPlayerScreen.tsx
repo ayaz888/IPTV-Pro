@@ -1,442 +1,947 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Hls from 'hls.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Info,
+  CalendarClock,
+  Heart,
+  List,
   Maximize,
   MoreHorizontal,
-  Pause,
-  Play,
+  RefreshCw,
   Subtitles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { AspectRatioMode, Channel, EpgProgramme, ScreenId } from '../types/iptv';
+import type {
+  AppSettings,
+  AspectRatioMode,
+  Channel,
+  EpgData,
+  TrackOption,
+} from '../types/iptv';
+import { formatClock, matchChannelToEpgId } from '../lib/parsers';
 import { ChannelLogo } from '../components/ChannelLogo';
-import { PlaybackCapabilities, VideoPlayerEngine } from '../components/VideoPlayerEngine';
+import {
+  VideoPlayerEngine,
+  type VideoPlayerHandle,
+} from '../components/VideoPlayerEngine';
+import type { RemoteAction } from '../lib/remoteControl';
 
 interface FullscreenPlayerScreenProps {
-  channel: Channel | null;
   channels: Channel[];
-  programmes: EpgProgramme[];
-  isFavorite: boolean;
-  aspectRatio: AspectRatioMode;
-  onChangeAspectRatio: (mode: AspectRatioMode) => void;
+  activeChannel: Channel | null;
+  favorites: string[];
+  epg: EpgData;
+  settings: AppSettings;
+  remoteSignal: { action: RemoteAction; seq: number } | null;
+  onSelectChannel: (channel: Channel) => void;
   onToggleFavorite: (channelId: string) => void;
-  onSwitchChannel: (channel: Channel) => void;
+  onUpdateSettings: (patch: Partial<AppSettings>) => void;
+  onOpenChannelList: () => void;
+  onOpenEpg: () => void;
   onBack: () => void;
-  onNavigate: (screen: ScreenId) => void;
-  onStartQuickRecord: (channel: Channel) => void;
 }
 
-function formatHHMM(ts: number): string {
-  const d = new Date(ts);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
+type PlayerOverlay = 'none' | 'audio' | 'subtitles' | 'more' | 'channelList';
 
-/**
- * Image 04 exact layout:
- * - Edge-to-edge black video viewport
- * - Top-right channel badge only
- * - Bottom 2-row dark OSD bar:
- *   Row 1: Logo | 001 | Channel Name & programme subtitle (left) | Time range (right)
- *   Row 2: Pause | Volume | straight #0878F9 bar | Info | CC | Audio | Aspect | More
- */
-export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
-  channel,
+const ASPECT_CYCLE: AspectRatioMode[] = ['contain', 'cover', 'fill', '16:9', '4:3'];
+const ASPECT_LABELS: Record<AspectRatioMode, string> = {
+  contain: 'Uyğun',
+  cover: 'Doldur',
+  fill: 'Dart',
+  '16:9': '16:9',
+  '4:3': '4:3',
+};
+
+const ALL_GROUPS = '__ALL__';
+
+export function FullscreenPlayerScreen({
   channels,
-  programmes,
-  isFavorite,
-  aspectRatio,
-  onChangeAspectRatio,
+  activeChannel,
+  favorites,
+  epg,
+  settings,
+  remoteSignal,
+  onSelectChannel,
   onToggleFavorite,
-  onSwitchChannel,
+  onUpdateSettings,
+  onOpenChannelList: _onOpenChannelList,
+  onOpenEpg,
   onBack,
-  onNavigate,
-  onStartQuickRecord,
-}) => {
-  const [paused, setPaused] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [volume] = useState(0.85);
-  const [showOsd, setShowOsd] = useState(true);
-  const [openMenu, setOpenMenu] = useState<'none' | 'info' | 'cc' | 'audio' | 'aspect' | 'more'>('none');
-  const [caps, setCaps] = useState<PlaybackCapabilities>({
-    canSeek: false,
-    seekableStart: 0,
-    seekableEnd: 0,
-    duration: 0,
-    audioTracks: [],
-    subtitleTracks: [],
-    activeAudioTrack: -1,
-    activeSubtitleTrack: -1,
-    engine: 'none',
-  });
-  const hlsRef = useRef<Hls | null>(null);
+}: FullscreenPlayerScreenProps) {
+  const playerRef = useRef<VideoPlayerHandle | null>(null);
   const osdTimerRef = useRef<number | null>(null);
+  const controlRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const overlayChannelRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const moreItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const audioItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const subItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const revealOsd = () => {
-    setShowOsd(true);
-    if (osdTimerRef.current !== null) window.clearTimeout(osdTimerRef.current);
+  const [osdVisible, setOsdVisible] = useState(true);
+  const [overlay, setOverlay] = useState<PlayerOverlay>('none');
+  const [focusedControlIdx, setFocusedControlIdx] = useState(0);
+  const [selectedOverlayGroup, setSelectedOverlayGroup] = useState<string>(ALL_GROUPS);
+  const [focusedChannelIdx, setFocusedChannelIdx] = useState(0);
+  const [focusedSubMenuIdx, setFocusedSubMenuIdx] = useState(0);
+  const [audioTracks, setAudioTracks] = useState<TrackOption[]>([]);
+  const [subtitleTracks, setSubtitleTracks] = useState<TrackOption[]>([]);
+  const [status, setStatus] = useState<{
+    playing: boolean;
+    buffering: boolean;
+    usingProxy: boolean;
+    usingNative: boolean;
+    error: string | null;
+    resolution?: string | null;
+  }>({
+    playing: false,
+    buffering: false,
+    usingProxy: false,
+    usingNative: false,
+    error: null,
+    resolution: null,
+  });
+
+  const activeIdx = useMemo(() => {
+    if (!activeChannel) return -1;
+    return channels.findIndex((c) => c.id === activeChannel.id);
+  }, [channels, activeChannel]);
+
+  const isFav = activeChannel ? favorites.includes(activeChannel.id) : false;
+
+  const groupTabs = useMemo(() => {
+    const names = new Set<string>();
+    for (const ch of channels) names.add(ch.group);
+    const preferred = ['Azərbaycan', 'Türkiyə', 'Rusiya'];
+    const sorted = Array.from(names).sort((a, b) => {
+      const ia = preferred.indexOf(a);
+      const ib = preferred.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b, 'az');
+    });
+    return [{ id: ALL_GROUPS, label: 'Hamısı' }, ...sorted.map((g) => ({ id: g, label: g }))];
+  }, [channels]);
+
+  const overlayChannels = useMemo(() => {
+    if (selectedOverlayGroup === ALL_GROUPS) return channels;
+    return channels.filter((c) => c.group === selectedOverlayGroup);
+  }, [channels, selectedOverlayGroup]);
+
+  const activeEpg = useMemo(() => {
+    if (!activeChannel || !epg.programmes.length || !epg.channels.length) return null;
+    const epgId = matchChannelToEpgId(activeChannel, epg.channels);
+    if (!epgId) return null;
+    const now = Date.now();
+    const upcoming = epg.programmes.filter((p) => p.channelId === epgId && p.stop > now);
+    const current = upcoming.find((p) => p.start <= now && p.stop > now);
+    const next = current ? upcoming.find((p) => p.start >= current.stop) : upcoming[0];
+    return { current, next };
+  }, [activeChannel, epg]);
+
+  const epgTitleByChannel = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!epg.programmes.length || !epg.channels.length) return map;
+    const now = Date.now();
+    for (const ch of channels) {
+      const epgId = matchChannelToEpgId(ch, epg.channels);
+      if (!epgId) continue;
+      const cur = epg.programmes.find(
+        (p) => p.channelId === epgId && p.start <= now && p.stop > now
+      );
+      if (cur) map.set(ch.id, cur.title);
+    }
+    return map;
+  }, [channels, epg]);
+
+  const scheduleOsdHide = () => {
+    if (osdTimerRef.current) window.clearTimeout(osdTimerRef.current);
+    setOsdVisible(true);
     osdTimerRef.current = window.setTimeout(() => {
-      if (openMenu === 'none') setShowOsd(false);
+      setOsdVisible(false);
     }, 6000);
   };
 
   useEffect(() => {
-    revealOsd();
+    scheduleOsdHide();
     return () => {
-      if (osdTimerRef.current !== null) window.clearTimeout(osdTimerRef.current);
+      if (osdTimerRef.current) window.clearTimeout(osdTimerRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channel?.id, openMenu]);
+  }, [activeChannel?.id]);
 
-  const currentIdx = useMemo(
-    () => (channel ? channels.findIndex((c) => c.id === channel.id) : -1),
-    [channel, channels]
-  );
+  // Keep OSD open when a popup/menu overlay is open, hide cleanly after timeout when closed
+  useEffect(() => {
+    if (overlay !== 'none') {
+      if (osdTimerRef.current) window.clearTimeout(osdTimerRef.current);
+      if (overlay === 'channelList') {
+        setOsdVisible(false);
+      } else {
+        setOsdVisible(true);
+      }
+      setFocusedSubMenuIdx(0);
+    }
+  }, [overlay]);
 
-  const goRelative = (delta: number) => {
-    if (!channels.length) return;
-    const base = currentIdx >= 0 ? currentIdx : 0;
-    onSwitchChannel(channels[(base + delta + channels.length) % channels.length]);
-    revealOsd();
+  const openChannelListOverlay = () => {
+    // Open directly on top of the playing channel, starting focused on the active channel
+    const targetGroup = ALL_GROUPS;
+    setSelectedOverlayGroup(targetGroup);
+    const idx = activeChannel
+      ? Math.max(0, channels.findIndex((c) => c.id === activeChannel.id))
+      : 0;
+    setFocusedChannelIdx(idx);
+    setOverlay('channelList');
   };
 
+  // Scroll focused channel row inside overlay into view smoothly
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      revealOsd();
-      if (e.key === 'Escape' || e.key === 'Backspace') {
-        e.preventDefault();
-        if (openMenu !== 'none') setOpenMenu('none');
-        else onBack();
-      } else if (e.key === 'PageUp' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        goRelative(-1);
-      } else if (e.key === 'PageDown' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        goRelative(1);
-      } else if (e.key === ' ') {
-        e.preventDefault();
-        setPaused((p) => !p);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openMenu, currentIdx, channels.length]);
+    if (overlay !== 'channelList') return;
+    const el = overlayChannelRefs.current[focusedChannelIdx];
+    if (el) {
+      el.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    }
+  }, [overlay, focusedChannelIdx, selectedOverlayGroup]);
 
-  const { currentProg, nextProg, progressPct } = useMemo(() => {
-    if (!channel) return { currentProg: null, nextProg: null, progressPct: 0 };
-    const now = Date.now();
-    const list = programmes
-      .filter((p) => p.channelId === channel.id)
-      .sort((a, b) => a.start - b.start);
-    const cur = list.find((p) => p.start <= now && p.end >= now) || null;
-    const nxt = cur
-      ? list.find((p) => p.start >= cur.end) || null
-      : list.find((p) => p.start > now) || null;
-    const pct = cur
-      ? Math.min(100, Math.max(0, ((now - cur.start) / (cur.end - cur.start)) * 100))
-      : 45;
-    return { currentProg: cur, nextProg: nxt, progressPct: pct };
-  }, [channel, programmes]);
+  const switchRelative = (delta: -1 | 1) => {
+    if (!channels.length) return;
+    const current = activeIdx >= 0 ? activeIdx : 0;
+    const nextIdx = (current + delta + channels.length) % channels.length;
+    onSelectChannel(channels[nextIdx]);
+    scheduleOsdHide();
+  };
+
+  const cycleAspectRatio = () => {
+    const idx = ASPECT_CYCLE.indexOf(settings.aspectRatio);
+    const next = ASPECT_CYCLE[(idx + 1) % ASPECT_CYCLE.length];
+    onUpdateSettings({ aspectRatio: next });
+    scheduleOsdHide();
+  };
+
+  const osdControls = useMemo(
+    () => [
+      {
+        id: 'channels',
+        label: 'Kanal Siyahısı',
+        icon: List,
+        onClick: openChannelListOverlay,
+      },
+      {
+        id: 'epg',
+        label: 'TV Proqramı',
+        icon: CalendarClock,
+        onClick: onOpenEpg,
+      },
+      {
+        id: 'fav',
+        label: isFav ? 'Sevimlidir' : 'Sevimli',
+        icon: Heart,
+        active: isFav,
+        onClick: () => {
+          if (activeChannel) onToggleFavorite(activeChannel.id);
+        },
+      },
+      {
+        id: 'aspect',
+        label: `Nisbət: ${ASPECT_LABELS[settings.aspectRatio]}`,
+        icon: Maximize,
+        onClick: cycleAspectRatio,
+      },
+      {
+        id: 'audio',
+        label: 'Səs',
+        icon: settings.muted ? VolumeX : Volume2,
+        onClick: () => setOverlay((o) => (o === 'audio' ? 'none' : 'audio')),
+      },
+      {
+        id: 'subtitles',
+        label: 'Altyazı',
+        icon: Subtitles,
+        onClick: () =>
+          setOverlay((o) => (o === 'subtitles' ? 'none' : 'subtitles')),
+      },
+      {
+        id: 'more',
+        label: 'Daha çox',
+        icon: MoreHorizontal,
+        onClick: () => setOverlay((o) => (o === 'more' ? 'none' : 'more')),
+      },
+    ],
+    [isFav, activeChannel, settings.aspectRatio, settings.muted, channels]
+  );
+
+  const moreActions = useMemo(
+    () => [
+      {
+        id: 'reload',
+        label: 'Yayımı yenidən yüklə',
+        icon: RefreshCw,
+        accent: 'text-[#64B5F6]',
+        onClick: () => {
+          playerRef.current?.retry();
+          setOverlay('none');
+          scheduleOsdHide();
+        },
+      },
+      {
+        id: 'proxy',
+        label: 'Proksi ilə yenidən sına',
+        icon: RefreshCw,
+        accent: 'text-[#FFD54F]',
+        onClick: () => {
+          playerRef.current?.retry(true);
+          setOverlay('none');
+          scheduleOsdHide();
+        },
+      },
+      {
+        id: 'mute',
+        label: settings.muted ? 'Səsi aç' : 'Səsi bağla',
+        icon: settings.muted ? Volume2 : VolumeX,
+        accent: settings.muted ? 'text-[#64B5F6]' : 'text-[#EF9A9A]',
+        onClick: () => {
+          onUpdateSettings({ muted: !settings.muted });
+          setOverlay('none');
+          scheduleOsdHide();
+        },
+      },
+      {
+        id: 'list',
+        label: 'Kanal siyahısı',
+        icon: List,
+        accent: 'text-[#64B5F6]',
+        onClick: openChannelListOverlay,
+      },
+    ],
+    [settings.muted, channels, activeChannel]
+  );
+
+  // Sync keyboard focus cleanly
+  useEffect(() => {
+    if (osdVisible && overlay === 'none') {
+      controlRefs.current[focusedControlIdx]?.focus({ preventScroll: true });
+    }
+  }, [focusedControlIdx, osdVisible, overlay]);
+
+  // Unified remote control handler dispatched exclusively from App.tsx
+  const lastSeqRef = useRef<number>(-1);
+  useEffect(() => {
+    if (!remoteSignal || remoteSignal.seq === lastSeqRef.current) return;
+    lastSeqRef.current = remoteSignal.seq;
+    const { action } = remoteSignal;
+
+    // 1. BACK always closes active overlay first, then hides OSD, then returns to previous screen
+    if (action === 'BACK') {
+      if (overlay !== 'none') {
+        setOverlay('none');
+        scheduleOsdHide();
+        return;
+      }
+      if (osdVisible && !status.error) {
+        setOsdVisible(false);
+        if (osdTimerRef.current) window.clearTimeout(osdTimerRef.current);
+        return;
+      }
+      onBack();
+      return;
+    }
+
+    // 2. Inside Channel List overlay (opened directly on top of the live playing channel)
+    if (overlay === 'channelList') {
+      if (action === 'UP') {
+        if (overlayChannels.length) {
+          setFocusedChannelIdx(
+            (i) => (i - 1 + overlayChannels.length) % overlayChannels.length
+          );
+        }
+        return;
+      }
+      if (action === 'DOWN') {
+        if (overlayChannels.length) {
+          setFocusedChannelIdx((i) => (i + 1) % overlayChannels.length);
+        }
+        return;
+      }
+      if (action === 'LEFT' || action === 'RIGHT') {
+        const gIdx = Math.max(
+          0,
+          groupTabs.findIndex((g) => g.id === selectedOverlayGroup)
+        );
+        const delta = action === 'RIGHT' ? 1 : -1;
+        const nextGroup = groupTabs[(gIdx + delta + groupTabs.length) % groupTabs.length];
+        setSelectedOverlayGroup(nextGroup.id);
+        setFocusedChannelIdx(0);
+        return;
+      }
+      if (action === 'OK') {
+        const chosen = overlayChannels[focusedChannelIdx];
+        if (chosen) {
+          onSelectChannel(chosen);
+          setOverlay('none');
+          scheduleOsdHide();
+        }
+        return;
+      }
+      if (action === 'CHANNEL_LIST') {
+        setOverlay('none');
+        return;
+      }
+      return;
+    }
+
+    // 3. Inside Audio / Subtitles / More popup menus
+    if (overlay === 'audio' || overlay === 'subtitles' || overlay === 'more') {
+      const count =
+        overlay === 'more'
+          ? moreActions.length
+          : overlay === 'audio'
+            ? audioTracks.length + 1
+            : subtitleTracks.length + 1;
+      if (action === 'UP') {
+        setFocusedSubMenuIdx((i) => (i - 1 + count) % count);
+        return;
+      }
+      if (action === 'DOWN') {
+        setFocusedSubMenuIdx((i) => (i + 1) % count);
+        return;
+      }
+      if (action === 'OK') {
+        if (overlay === 'more') {
+          moreActions[focusedSubMenuIdx]?.onClick();
+        } else if (overlay === 'audio') {
+          if (focusedSubMenuIdx === 0) {
+            onUpdateSettings({ muted: !settings.muted });
+            setOverlay('none');
+            scheduleOsdHide();
+          } else {
+            const track = audioTracks[focusedSubMenuIdx - 1];
+            if (track) {
+              playerRef.current?.selectAudioTrack(track.id);
+              setOverlay('none');
+              scheduleOsdHide();
+            }
+          }
+        } else if (overlay === 'subtitles') {
+          if (focusedSubMenuIdx === 0) {
+            playerRef.current?.selectSubtitleTrack(-1);
+            setOverlay('none');
+            scheduleOsdHide();
+          } else {
+            const track = subtitleTracks[focusedSubMenuIdx - 1];
+            if (track) {
+              playerRef.current?.selectSubtitleTrack(track.id);
+              setOverlay('none');
+              scheduleOsdHide();
+            }
+          }
+        }
+        return;
+      }
+      return;
+    }
+
+    // 4. Watching live fullscreen (no overlay open)
+    if (action === 'CH_UP' || action === 'UP') {
+      switchRelative(-1);
+      return;
+    }
+    if (action === 'CH_DOWN' || action === 'DOWN') {
+      switchRelative(1);
+      return;
+    }
+
+    if (action === 'OK') {
+      // Pressing OK when bottom bar is hidden reveals the bottom controls
+      if (!osdVisible) {
+        setFocusedControlIdx(0);
+        scheduleOsdHide();
+        return;
+      }
+      // Pressing OK when bottom bar is visible activates the focused control
+      osdControls[focusedControlIdx]?.onClick();
+      if (osdControls[focusedControlIdx]?.id !== 'channels') {
+        scheduleOsdHide();
+      }
+      return;
+    }
+
+    if (action === 'LEFT') {
+      if (!osdVisible) {
+        scheduleOsdHide();
+        return;
+      }
+      setFocusedControlIdx((i) => (i - 1 + osdControls.length) % osdControls.length);
+      scheduleOsdHide();
+      return;
+    }
+
+    if (action === 'RIGHT') {
+      if (!osdVisible) {
+        scheduleOsdHide();
+        return;
+      }
+      setFocusedControlIdx((i) => (i + 1) % osdControls.length);
+      scheduleOsdHide();
+      return;
+    }
+
+    if (action === 'GUIDE') {
+      onOpenEpg();
+      return;
+    }
+    if (action === 'CHANNEL_LIST') {
+      openChannelListOverlay();
+      return;
+    }
+    if (action === 'FAVORITE' && activeChannel) {
+      onToggleFavorite(activeChannel.id);
+      scheduleOsdHide();
+      return;
+    }
+    if (action === 'ASPECT') {
+      cycleAspectRatio();
+      return;
+    }
+    if (action === 'MUTE') {
+      onUpdateSettings({ muted: !settings.muted });
+      scheduleOsdHide();
+      return;
+    }
+    if (action === 'PLAY_PAUSE') {
+      playerRef.current?.togglePlayPause();
+      scheduleOsdHide();
+      return;
+    }
+    if (action === 'INFO') {
+      scheduleOsdHide();
+    }
+  }, [remoteSignal]);
+
+  const nowTs = Date.now();
+  const progressPct = activeEpg?.current
+    ? Math.max(
+        0,
+        Math.min(
+          100,
+          ((nowTs - activeEpg.current.start) /
+            (activeEpg.current.stop - activeEpg.current.start)) *
+            100
+        )
+      )
+    : 0;
+
+  // Expose transparent WebView background when native Android Media3 ExoPlayer renders behind the OSD
+  useEffect(() => {
+    if (!status.usingNative) return;
+    document.documentElement.setAttribute('data-native-fullscreen', 'true');
+    return () => {
+      document.documentElement.removeAttribute('data-native-fullscreen');
+    };
+  }, [status.usingNative]);
 
   return (
     <div
-      className="relative h-full w-full bg-black text-white overflow-hidden select-none"
-      onMouseMove={revealOsd}
+      className="native-transparent-layer relative h-screen w-screen overflow-hidden bg-[#0B0D10] text-[#F1F3F5]"
       onClick={() => {
-        if (openMenu !== 'none') setOpenMenu('none');
-        else setShowOsd((v) => !v);
+        if (overlay !== 'none') {
+          setOverlay('none');
+          scheduleOsdHide();
+          return;
+        }
+        if (!osdVisible) {
+          scheduleOsdHide();
+        }
       }}
     >
+      {/* Fullscreen Live Video Layer (stays playing continuously under all overlays) */}
       <VideoPlayerEngine
-        streamUrl={channel?.streamUrl}
-        title={channel?.name || 'Kanal seçilməyib'}
-        muted={muted}
-        volume={volume}
-        paused={paused}
-        aspectRatio={aspectRatio}
-        onCapabilities={setCaps}
-        onHlsInstance={(h) => {
-          hlsRef.current = h;
+        ref={playerRef}
+        channel={activeChannel}
+        engineMode={settings.playbackEngine}
+        aspectRatio={settings.aspectRatio}
+        autoFallbackToProxy={settings.autoFallbackToProxy}
+        muted={settings.muted}
+        volume={settings.volume}
+        fullscreen
+        onTracksChange={(audio, subs) => {
+          setAudioTracks(audio);
+          setSubtitleTracks(subs);
         }}
-        onAddPlaylist={() => onNavigate('add-playlist')}
+        onStatusChange={setStatus}
       />
 
-      {/* Top-right channel badge matching Image 04 */}
-      {channel && (
-        <div
-          className={`absolute top-6 right-7 flex items-center gap-2.5 bg-black/75 border border-[#292929] rounded-[5px] px-3.5 py-1.5 transition-opacity ${
-            showOsd ? 'opacity-100' : 'opacity-60'
-          }`}
-        >
-          <span className="text-[17px] font-semibold tracking-tight text-white">{channel.name}</span>
-          {channel.quality && (
-            <span className="text-[13px] font-mono text-[#0878F9]">{channel.quality}</span>
-          )}
-        </div>
-      )}
-
-      {/* Popover menu */}
-      {openMenu !== 'none' && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="absolute right-7 bottom-[174px] w-[300px] bg-[#111111] border border-[#292929] rounded-[6px] p-4 z-30"
-        >
-          {openMenu === 'info' && (
-            <div className="space-y-2 text-[14px]">
-              <div className="font-semibold pb-1.5 border-b border-[#292929]">Məlumat</div>
-              <div className="flex justify-between">
-                <span className="text-[#A8A8A8]">Mühərrik</span>
-                <span className="font-mono">{caps.engine}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#A8A8A8]">Timeshift</span>
-                <span>{caps.canSeek ? 'Aktiv' : 'Əlçatan deyil'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#A8A8A8]">Audio trek</span>
-                <span className="tabular-nums">{caps.audioTracks.length}</span>
-              </div>
-            </div>
-          )}
-          {openMenu === 'audio' && (
-            <div className="space-y-1 text-[14px]">
-              <div className="font-semibold pb-1.5 border-b border-[#292929]">Audio</div>
-              {caps.audioTracks.length === 0 ? (
-                <p className="text-[#A8A8A8] py-1">Əlavə audio trek yoxdur.</p>
-              ) : (
-                caps.audioTracks.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      if (hlsRef.current) hlsRef.current.audioTrack = t.id;
-                      setOpenMenu('none');
-                    }}
-                    className={`w-full text-left px-3 py-1.5 rounded ${
-                      caps.activeAudioTrack === t.id ? 'bg-[#0878F9]' : 'hover:bg-[#171717]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))
-              )}
-            </div>
-          )}
-          {openMenu === 'cc' && (
-            <div className="space-y-1 text-[14px]">
-              <div className="font-semibold pb-1.5 border-b border-[#292929]">Altyazı</div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (hlsRef.current) hlsRef.current.subtitleTrack = -1;
-                  setOpenMenu('none');
-                }}
-                className={`w-full text-left px-3 py-1.5 rounded ${
-                  caps.activeSubtitleTrack === -1 ? 'bg-[#0878F9]' : 'hover:bg-[#171717]'
-                }`}
-              >
-                Bağlı
-              </button>
-              {caps.subtitleTracks.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    if (hlsRef.current) hlsRef.current.subtitleTrack = t.id;
-                    setOpenMenu('none');
-                  }}
-                  className={`w-full text-left px-3 py-1.5 rounded ${
-                    caps.activeSubtitleTrack === t.id ? 'bg-[#0878F9]' : 'hover:bg-[#171717]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {openMenu === 'aspect' && (
-            <div className="space-y-1 text-[14px]">
-              <div className="font-semibold pb-1.5 border-b border-[#292929]">Ekran nisbəti</div>
-              {(['fit', 'fill', '16:9', '4:3'] as AspectRatioMode[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => {
-                    onChangeAspectRatio(m);
-                    setOpenMenu('none');
-                  }}
-                  className={`w-full text-left px-3 py-1.5 rounded ${
-                    aspectRatio === m ? 'bg-[#0878F9]' : 'hover:bg-[#171717]'
-                  }`}
-                >
-                  {m === 'fit' ? 'Avto (Fit)' : m === 'fill' ? 'Doldur' : m}
-                </button>
-              ))}
-            </div>
-          )}
-          {openMenu === 'more' && channel && (
-            <div className="space-y-1 text-[14px]">
-              <button
-                type="button"
-                onClick={() => {
-                  onToggleFavorite(channel.id);
-                  setOpenMenu('none');
-                }}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717]"
-              >
-                {isFavorite ? 'Sevimlilərdən çıxar' : 'Sevimlilərə əlavə et'}
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('timeshift')}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717]"
-              >
-                Timeshift
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('multiview')}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717]"
-              >
-                Multiview
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onStartQuickRecord(channel);
-                  onNavigate('recordings');
-                }}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717]"
-              >
-                Yazıya al
-              </button>
-              <button
-                type="button"
-                onClick={onBack}
-                className="w-full text-left px-3 py-2 rounded hover:bg-[#171717] text-[#A8A8A8]"
-              >
-                Geri qayıt
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Exact 2-row Bottom OSD matching Image 04 TV scale */}
+      {/* Minimal Top-Right Status Badge (no Back button, no Up/Down arrow buttons) */}
       <div
-        onClick={(e) => e.stopPropagation()}
-        className={`absolute bottom-0 inset-x-0 bg-black/85 border-t border-[#292929]/50 transition-opacity duration-200 ${
-          showOsd ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        className={`pointer-events-none absolute top-0 right-0 z-20 flex items-center gap-3 rounded-bl-lg bg-gradient-to-bl from-black/75 via-black/40 to-transparent px-5 py-3 transition-opacity duration-200 ${
+          osdVisible && overlay === 'none' ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        {channel && (
-          <div className="px-8 py-5 flex items-center justify-between gap-5">
-            <div className="flex items-center gap-5 min-w-0">
-              <ChannelLogo channel={channel} size="lg" />
-              <div className="min-w-0">
-                <div className="flex items-center gap-3.5">
-                  <span className="font-mono text-[22px] text-[#E5E5E5] tabular-nums">
-                    {String(channel.number).padStart(3, '0')}
+        {status.resolution && (
+          <span className="font-mono-tabular text-xs font-medium text-[#E4E7EB]">
+            {status.resolution}
+          </span>
+        )}
+        <span className="font-mono-tabular text-xs text-[#C4C9D0]">
+          {status.usingNative
+            ? 'ExoPlayer'
+            : status.usingProxy
+              ? 'Proksi'
+              : 'Birbaşa'}
+        </span>
+        <span className="font-mono-tabular text-sm font-semibold text-[#F1F3F5]">
+          {formatClock(nowTs)}
+        </span>
+      </div>
+
+      {/* Bottom OSD Control Bar — appears when OK is pressed or channel switches */}
+      <div
+        className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/78 to-transparent px-6 pt-12 pb-5 transition-opacity duration-200 ${
+          osdVisible && overlay !== 'channelList'
+            ? 'opacity-100'
+            : 'pointer-events-none opacity-0'
+        }`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto max-w-6xl space-y-3.5">
+          {/* Active Channel + EPG Summary */}
+          {activeChannel && (
+            <div className="flex items-center gap-4">
+              <ChannelLogo src={activeChannel.logo} name={activeChannel.name} size="lg" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono-tabular text-sm font-semibold text-[#64B5F6]">
+                    {activeChannel.number}
                   </span>
-                  <span className="text-[25px] font-semibold text-white truncate">
-                    {channel.name}
-                  </span>
+                  <h1 className="truncate text-xl font-semibold text-[#F1F3F5]">
+                    {activeChannel.name}
+                  </h1>
+                  <span className="text-xs text-[#B8BEC6]">· {activeChannel.group}</span>
                 </div>
-                <div className="text-[19px] text-[#D4D4D4] truncate mt-0.5">
-                  {currentProg
-                    ? `${currentProg.title}${nextProg ? ` · ${nextProg.title}` : ''}`
-                    : channel.group}
-                </div>
+                {activeEpg?.current ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#E1E5EA]">
+                      <span className="truncate font-medium">
+                        {activeEpg.current.title}
+                      </span>
+                      <span className="font-mono-tabular shrink-0 text-[#B8BEC6]">
+                        {formatClock(activeEpg.current.start)} –{' '}
+                        {formatClock(activeEpg.current.stop)}
+                      </span>
+                    </div>
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-[#31363F]">
+                      <div
+                        className="h-full bg-[#4A90E2]"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-[#B8BEC6]">
+                    {activeEpg?.next
+                      ? `Növbəti: ${formatClock(activeEpg.next.start)} · ${activeEpg.next.title}`
+                      : activeChannel.availabilityNote || 'Canlı yayım'}
+                  </p>
+                )}
               </div>
             </div>
+          )}
 
-            <span className="text-[23px] text-[#E5E5E5] tabular-nums shrink-0">
-              {currentProg
-                ? `${formatHHMM(currentProg.start)} – ${formatHHMM(currentProg.end)}`
-                : 'Canlı'}
-            </span>
-          </div>
-        )}
-
-        <div className="bg-black px-8 py-4 flex items-center gap-6">
-          <button
-            type="button"
-            data-tv-focusable="true"
-            onClick={() => setPaused((p) => !p)}
-            className="p-1.5 text-white hover:text-[#0878F9]"
-            aria-label={paused ? 'Oynat' : 'Pauza'}
-          >
-            {paused ? <Play className="w-8 h-8 fill-current" /> : <Pause className="w-8 h-8 fill-current" />}
-          </button>
-
-          <button
-            type="button"
-            data-tv-focusable="true"
-            onClick={() => setMuted((m) => !m)}
-            className="p-1.5 text-white hover:text-[#0878F9]"
-            aria-label={muted ? 'Səsi aç' : 'Səsi bağla'}
-          >
-            {muted ? <VolumeX className="w-8 h-8" /> : <Volume2 className="w-8 h-8" />}
-          </button>
-
-          <div className="flex-1 h-[6px] bg-[#292929] overflow-hidden">
-            <div
-              className="h-full bg-[#0878F9]"
-              style={{ width: `${currentProg ? progressPct : 55}%` }}
-            />
-          </div>
-
-          <div className="flex items-center gap-6 shrink-0">
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => setOpenMenu((m) => (m === 'info' ? 'none' : 'info'))}
-              className={`p-1.5 ${openMenu === 'info' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
-              aria-label="Məlumat"
-            >
-              <Info className="w-8 h-8" />
-            </button>
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => setOpenMenu((m) => (m === 'cc' ? 'none' : 'cc'))}
-              className={`p-1.5 ${openMenu === 'cc' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
-              aria-label="Altyazı"
-            >
-              <Subtitles className="w-8 h-8" />
-            </button>
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => setOpenMenu((m) => (m === 'audio' ? 'none' : 'audio'))}
-              className={`p-1.5 ${openMenu === 'audio' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
-              aria-label="Audio"
-            >
-              <Volume2 className="w-8 h-8" />
-            </button>
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => setOpenMenu((m) => (m === 'aspect' ? 'none' : 'aspect'))}
-              className={`p-1.5 ${openMenu === 'aspect' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
-              aria-label="Ekran nisbəti"
-            >
-              <Maximize className="w-8 h-8" />
-            </button>
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => setOpenMenu((m) => (m === 'more' ? 'none' : 'more'))}
-              className={`p-1.5 ${openMenu === 'more' ? 'text-[#0878F9]' : 'text-white hover:text-[#0878F9]'}`}
-              aria-label="Daha çox"
-            >
-              <MoreHorizontal className="w-8 h-8" />
-            </button>
+          {/* Action Buttons */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {osdControls.map((ctrl, idx) => {
+              const Icon = ctrl.icon;
+              return (
+                <button
+                  key={ctrl.id}
+                  ref={(el) => {
+                    controlRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  data-tv-focused={
+                    osdVisible && overlay === 'none' && focusedControlIdx === idx
+                      ? 'true'
+                      : 'false'
+                  }
+                  onFocus={() => setFocusedControlIdx(idx)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFocusedControlIdx(idx);
+                    ctrl.onClick();
+                  }}
+                  className="tv-btn inline-flex h-10 items-center gap-2 rounded-md bg-[#1E2228]/95 px-3.5 text-xs font-medium whitespace-nowrap text-[#F1F3F5]"
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      ctrl.active
+                        ? 'fill-[#64B5F6] text-[#64B5F6]'
+                        : 'text-[#64B5F6]'
+                    }`}
+                  />
+                  {ctrl.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
+
+      {/* In-Player Channel List Overlay — stays directly on top of the playing live channel */}
+      {overlay === 'channelList' && (
+        <div
+          className="absolute inset-y-0 left-0 z-30 flex w-full max-w-[390px] flex-col border-r border-[#31363F] bg-[#121417]/92 shadow-2xl backdrop-blur-md"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Overlay Header */}
+          <div className="flex h-13 shrink-0 items-center justify-between border-b border-[#31363F] px-4">
+            <div className="flex items-center gap-2">
+              <List className="h-4 w-4 text-[#64B5F6]" />
+              <span className="text-sm font-semibold text-[#F1F3F5]">
+                Kanal Siyahısı
+              </span>
+              <span className="font-mono-tabular text-xs text-[#9AA0A6]">
+                {overlayChannels.length}
+              </span>
+            </div>
+            <span className="text-[11px] text-[#9AA0A6]">OK: dəyiş · Back: bağla</span>
+          </div>
+
+          {/* Group Filter Strip */}
+          <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#31363F] bg-[#16181C]/90 px-3 py-2">
+            {groupTabs.map((tab) => {
+              const isGroupActive = tab.id === selectedOverlayGroup;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedOverlayGroup(tab.id);
+                    setFocusedChannelIdx(0);
+                  }}
+                  className={`shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                    isGroupActive
+                      ? 'border border-[#64B5F6] bg-[#2D3B4E] text-[#FFFFFF]'
+                      : 'border border-transparent bg-[#22262D] text-[#D0D5DC] hover:bg-[#2D323B]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Channel Rows (UP/DOWN navigates, OK switches channel right over video) */}
+          <div className="flex-1 space-y-1 overflow-y-auto p-2">
+            {overlayChannels.length === 0 ? (
+              <p className="px-4 py-8 text-center text-xs text-[#9AA0A6]">
+                Bu qrupda kanal yoxdur.
+              </p>
+            ) : (
+              overlayChannels.map((ch, idx) => {
+                const isPlaying = ch.id === activeChannel?.id;
+                const isFocused = idx === focusedChannelIdx;
+                const isChFav = favorites.includes(ch.id);
+                const progTitle = epgTitleByChannel.get(ch.id);
+                return (
+                  <button
+                    key={ch.id}
+                    ref={(el) => {
+                      overlayChannelRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    data-selected={isPlaying ? 'true' : 'false'}
+                    data-tv-focused={isFocused ? 'true' : 'false'}
+                    onMouseEnter={() => setFocusedChannelIdx(idx)}
+                    onClick={() => {
+                      onSelectChannel(ch);
+                      setOverlay('none');
+                      scheduleOsdHide();
+                    }}
+                    className={`tv-row flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left ${
+                      isFocused
+                        ? 'border-[#64B5F6] bg-[#2C3B4E] text-[#FFFFFF] ring-2 ring-[#64B5F6]'
+                        : isPlaying
+                          ? 'border-[#4A90E2]/55 bg-[#252B35] text-[#F1F3F5]'
+                          : 'text-[#F1F3F5]'
+                    }`}
+                  >
+                    <span
+                      className={`font-mono-tabular w-6 shrink-0 text-right text-[11px] ${
+                        isPlaying || isFocused ? 'text-[#64B5F6]' : 'text-[#9AA0A6]'
+                      }`}
+                    >
+                      {ch.number}
+                    </span>
+                    <ChannelLogo src={ch.logo} name={ch.name} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-[13px] font-medium">
+                          {ch.name}
+                        </span>
+                        {isChFav && (
+                          <Heart className="h-3 w-3 shrink-0 fill-[#64B5F6] text-[#64B5F6]" />
+                        )}
+                      </div>
+                      <p className="truncate text-[11px] text-[#9AA0A6]">
+                        {progTitle || ch.group}
+                      </p>
+                    </div>
+                    {isPlaying && (
+                      <span className="shrink-0 text-[10px] font-semibold text-[#64B5F6]">
+                        Yayım
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Audio Track Menu */}
+      {overlay === 'audio' && (
+        <div
+          className="absolute right-6 bottom-28 z-30 w-72 rounded-lg border border-[#31363F] bg-[#1A1D21]/96 p-3 text-[#F1F3F5] shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h2 className="mb-2 border-b border-[#31363F] pb-2 text-xs font-semibold text-[#F1F3F5]">
+            Səs trekləri
+          </h2>
+          <div className="space-y-1">
+            <button
+              ref={(el) => {
+                audioItemRefs.current[0] = el;
+              }}
+              type="button"
+              data-tv-focused={focusedSubMenuIdx === 0 ? 'true' : 'false'}
+              onMouseEnter={() => setFocusedSubMenuIdx(0)}
+              onClick={() => {
+                onUpdateSettings({ muted: !settings.muted });
+                setOverlay('none');
+                scheduleOsdHide();
+              }}
+              className="tv-row flex h-9 w-full items-center justify-between rounded px-2.5 text-xs"
+            >
+              <span>{settings.muted ? 'Səsi aç' : 'Səsi bağla'}</span>
+              {settings.muted && <span className="text-[#EF9A9A]">Sönülü</span>}
+            </button>
+            {audioTracks.length === 0 ? (
+              <p className="px-2.5 py-2 text-xs text-[#9AA0A6]">
+                Əlavə səs treki aşkarlanmadı.
+              </p>
+            ) : (
+              audioTracks.map((t, idx) => (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    audioItemRefs.current[idx + 1] = el;
+                  }}
+                  type="button"
+                  data-selected={t.active ? 'true' : 'false'}
+                  data-tv-focused={focusedSubMenuIdx === idx + 1 ? 'true' : 'false'}
+                  onMouseEnter={() => setFocusedSubMenuIdx(idx + 1)}
+                  onClick={() => {
+                    playerRef.current?.selectAudioTrack(t.id);
+                    setOverlay('none');
+                    scheduleOsdHide();
+                  }}
+                  className="tv-row flex h-9 w-full items-center justify-between rounded px-2.5 text-xs"
+                >
+                  <span className="truncate">{t.label}</span>
+                  {t.active && <span className="text-[#64B5F6]">Aktiv</span>}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Subtitle Track Menu */}
+      {overlay === 'subtitles' && (
+        <div
+          className="absolute right-6 bottom-28 z-30 w-72 rounded-lg border border-[#31363F] bg-[#1A1D21]/96 p-3 text-[#F1F3F5] shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h2 className="mb-2 border-b border-[#31363F] pb-2 text-xs font-semibold text-[#F1F3F5]">
+            Altyazılar
+          </h2>
+          <div className="space-y-1">
+            <button
+              ref={(el) => {
+                subItemRefs.current[0] = el;
+              }}
+              type="button"
+              data-tv-focused={focusedSubMenuIdx === 0 ? 'true' : 'false'}
+              onMouseEnter={() => setFocusedSubMenuIdx(0)}
+              onClick={() => {
+                playerRef.current?.selectSubtitleTrack(-1);
+                setOverlay('none');
+                scheduleOsdHide();
+              }}
+              className="tv-row flex h-9 w-full items-center justify-between rounded px-2.5 text-xs"
+            >
+              <span>Altyazını söndür</span>
+            </button>
+            {subtitleTracks.length === 0 ? (
+              <p className="px-2.5 py-2 text-xs text-[#9AA0A6]">
+                Bu yayımda altyazı treki mövcud deyil.
+              </p>
+            ) : (
+              subtitleTracks.map((t, idx) => (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    subItemRefs.current[idx + 1] = el;
+                  }}
+                  type="button"
+                  data-selected={t.active ? 'true' : 'false'}
+                  data-tv-focused={focusedSubMenuIdx === idx + 1 ? 'true' : 'false'}
+                  onMouseEnter={() => setFocusedSubMenuIdx(idx + 1)}
+                  onClick={() => {
+                    playerRef.current?.selectSubtitleTrack(t.id);
+                    setOverlay('none');
+                    scheduleOsdHide();
+                  }}
+                  className="tv-row flex h-9 w-full items-center justify-between rounded px-2.5 text-xs"
+                >
+                  <span className="truncate">{t.label}</span>
+                  {t.active && <span className="text-[#64B5F6]">Aktiv</span>}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* More Options Menu */}
+      {overlay === 'more' && (
+        <div
+          className="absolute right-6 bottom-28 z-30 w-72 rounded-lg border border-[#31363F] bg-[#1A1D21]/96 p-3 text-[#F1F3F5] shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h2 className="mb-2 border-b border-[#31363F] pb-2 text-xs font-semibold text-[#F1F3F5]">
+            Əlavə seçimlər
+          </h2>
+          <div className="space-y-1">
+            {moreActions.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  ref={(el) => {
+                    moreItemRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  data-tv-focused={focusedSubMenuIdx === idx ? 'true' : 'false'}
+                  onMouseEnter={() => setFocusedSubMenuIdx(idx)}
+                  onClick={item.onClick}
+                  className="tv-row flex h-9 w-full items-center gap-2 rounded px-2.5 text-xs"
+                >
+                  <Icon className={`h-3.5 w-3.5 ${item.accent}`} />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
-};
+}

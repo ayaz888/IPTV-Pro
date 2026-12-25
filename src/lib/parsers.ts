@@ -1,281 +1,306 @@
-import { CategoryId, Channel, EpgProgramme } from '../types/iptv';
+import type { Channel, EpgChannel, EpgProgramme } from '../types/iptv';
 
-/**
- * Map free-form M3U group-title / channel name into AuraPlay's 8 fixed categories
- */
-export function inferCategory(group: string, name: string): CategoryId {
-  const hay = `${group} ${name}`.toLowerCase();
-
-  if (/(kino|film|movie|cinema|dizi|series|serial|hd film|кино|фильм|сериал|tv1000|dom kino|кинопремьера|kinopremyera)/i.test(hay)) {
-    return 'movies';
-  }
-  if (/(xəbər|xeber|news|haber|novosti|новост|info|real tv|baku tv|tv24|cnn|bbc|euronews|вести|рбк)/i.test(hay)) {
-    return 'news';
-  }
-  if (/(idman|sport|futbol|match|bein|tivibu|s sport|cbc sport|idman tv|матч|спорт|ufc|nba)/i.test(hay)) {
-    return 'sports';
-  }
-  if (/(musiqi|music|muz|müzik|muzik|mtv|муз|клип|radio|hit|pop|rock)/i.test(hay)) {
-    return 'music';
-  }
-  if (/(cizgi|cartoon|kids|uşaq|usaq|çocuk|cocuk|disney|nick|boomerang|мульт|детск|карусель)/i.test(hay)) {
-    return 'cartoons';
-  }
-  if (/(əyləncə|eylence|entertain|show|comedy|şou|sou|eğlence|eglence|razvlech|тнт|стс|пятница|юмор)/i.test(hay)) {
-    return 'entertainment';
-  }
-  return 'other';
+function extractAttribute(line: string, name: string): string {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const quoted = new RegExp(`${escaped}="([^"]*)"`, 'i').exec(line);
+  if (quoted) return quoted[1].trim();
+  const unquoted = new RegExp(`${escaped}=([^\\s,]+)`, 'i').exec(line);
+  return unquoted ? unquoted[1].trim() : '';
 }
 
-export function inferLanguage(group: string, name: string): 'AZ' | 'TR' | 'RU' | 'INT' {
-  const hay = `${group} ${name}`.toLowerCase();
-  if (/(^|\W)(az|aze|azer|azərbaycan|azerbaycan|baku|bakı|itv|aztv|arb|xezer|xəzər|atv|space|lider|real tv|cbc)(\W|$)/i.test(hay)) {
-    return 'AZ';
+function makeStableId(playlistId: string, name: string, url: string, index: number): string {
+  const seed = `${playlistId}:${name}:${url || index}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = ((hash << 5) - hash + seed.charCodeAt(i)) | 0;
   }
-  if (/(^|\W)(tr|tur|türk|turk|trt|kanald|kanal d|star tv|show tv|atv tr|fox|now|habertürk|ntv|bein|exxen)(\W|$)/i.test(hay)) {
-    return 'TR';
-  }
-  if (/(^|\W)(ru|rus|rossiya|россия|первый|нтв|тнт|стс|рен|звезда|матч|кино|новости|мир|рус)(\W|$)|[а-яё]/i.test(hay)) {
-    return 'RU';
-  }
-  return 'INT';
+  return `ch_${playlistId}_${Math.abs(hash).toString(36)}_${index}`;
 }
 
-export function inferQuality(name: string): 'HD' | 'FHD' | '4K' | 'SD' | undefined {
-  if (/\b(4k|uhd|2160p)\b/i.test(name)) return '4K';
-  if (/\b(fhd|full\s*hd|1080p)\b/i.test(name)) return 'FHD';
-  if (/\b(hd|720p)\b/i.test(name)) return 'HD';
-  if (/\b(sd|480p)\b/i.test(name)) return 'SD';
-  return undefined;
-}
-
-function parseExtInfAttributes(attrText: string): Record<string, string> {
-  const attrs: Record<string, string> = {};
-  const regex = /([a-zA-Z0-9_-]+)="([^"]*)"/g;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(attrText)) !== null) {
-    attrs[match[1].toLowerCase()] = match[2].trim();
+function sanitizeStreamUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+    return '';
+  } catch {
+    return '';
   }
-  return attrs;
 }
 
-export interface M3uParseResult {
+export function normalizeGroupName(rawGroup: string, fallbackGroup = 'Ümumi'): string {
+  const trimmed = rawGroup.trim();
+  if (!trimmed) return fallbackGroup;
+  return trimmed;
+}
+
+export interface ParsedM3uResult {
   channels: Channel[];
-  epgUrl?: string;
-  skippedEntries: number;
-  duplicateCount: number;
+  warnings: string[];
 }
 
-/**
- * Robust M3U / M3U8 playlist parser.
- * Recovers gracefully from malformed entries and avoids ID collisions across playlists.
- */
 export function parseM3uPlaylist(
   content: string,
   playlistId: string,
-  startingNumber = 1
-): M3uParseResult {
-  const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
-  const channels: Channel[] = [];
-  const seenUrls = new Set<string>();
-  let epgUrl: string | undefined;
-  let skippedEntries = 0;
-  let duplicateCount = 0;
+  options?: { defaultGroup?: string; startNumber?: number }
+): ParsedM3uResult {
+  const warnings: string[] = [];
+  if (!content || typeof content !== 'string') {
+    return { channels: [], warnings: ['Pleylist məzmunu boşdur.'] };
+  }
 
-  let pendingMeta: {
+  const sanitized = content.replace(/^\uFEFF/, '');
+  const lines = sanitized.split(/\r?\n/);
+  const hasHeader = lines.some((l) => l.trim().toUpperCase().startsWith('#EXTM3U'));
+  if (!hasHeader) {
+    warnings.push('Standart #EXTM3U başlığı tapılmadı; yenə də kanallar yoxlanılır.');
+  }
+
+  const channels: Channel[] = [];
+  let pendingInfo: {
     name: string;
-    logo?: string;
+    tvgId: string;
+    tvgName: string;
+    logo: string;
     group: string;
-    tvgId?: string;
-    catchupSupported: boolean;
+    referer?: string;
+    userAgent?: string;
+    quality?: string;
   } | null = null;
+  let pendingReferer: string | undefined;
+  let pendingUa: string | undefined;
+  let seq = options?.startNumber ?? 1;
 
   for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i].trim();
-    if (!raw) continue;
+    const line = lines[i].trim();
+    if (!line) continue;
 
-    if (raw.startsWith('#EXTM3U')) {
-      const attrs = parseExtInfAttributes(raw);
-      epgUrl = attrs['url-tvg'] || attrs['x-tvg-url'] || undefined;
-      continue;
-    }
+    if (line.toUpperCase().startsWith('#EXTINF:')) {
+      const commaIdx = line.indexOf(',');
+      const metaPart = commaIdx >= 0 ? line.slice(0, commaIdx) : line;
+      const rawName = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : '';
 
-    if (raw.startsWith('#EXTINF:')) {
-      const commaIdx = raw.lastIndexOf(',');
-      const attrPart = commaIdx >= 0 ? raw.slice(8, commaIdx) : raw.slice(8);
-      const displayName = commaIdx >= 0 ? raw.slice(commaIdx + 1).trim() : '';
-      const attrs = parseExtInfAttributes(attrPart);
-      const group = attrs['group-title'] || 'Digər kanallar';
-      const name = displayName || attrs['tvg-name'] || attrs['tvg-id'] || `Kanal ${channels.length + 1}`;
-      pendingMeta = {
-        name,
-        logo: attrs['tvg-logo'] || undefined,
-        group,
-        tvgId: attrs['tvg-id'] || undefined,
-        catchupSupported: Boolean(
-          attrs['catchup'] || attrs['catchup-source'] || attrs['catchup-days']
-        ),
+      const tvgId = extractAttribute(metaPart, 'tvg-id');
+      const tvgName = extractAttribute(metaPart, 'tvg-name');
+      const logo = extractAttribute(metaPart, 'tvg-logo');
+      const groupTitle = extractAttribute(metaPart, 'group-title');
+      const referer = extractAttribute(metaPart, 'http-referrer') || extractAttribute(metaPart, 'http-referer');
+      const userAgent = extractAttribute(metaPart, 'http-user-agent');
+
+      const displayName = rawName || tvgName || `Kanal ${seq}`;
+      const qualityMatch = displayName.match(/\((\d+p|4K|HD|FHD|SD|UHD)\)/i);
+
+      pendingInfo = {
+        name: displayName,
+        tvgId,
+        tvgName: tvgName || displayName,
+        logo: sanitizeStreamUrl(logo),
+        group: normalizeGroupName(groupTitle, options?.defaultGroup || 'Ümumi'),
+        referer: referer || undefined,
+        userAgent: userAgent || undefined,
+        quality: qualityMatch ? qualityMatch[1].toUpperCase() : undefined,
       };
+      pendingReferer = undefined;
+      pendingUa = undefined;
       continue;
     }
 
-    if (raw.startsWith('#EXTGRP:') && pendingMeta) {
-      pendingMeta.group = raw.slice(8).trim() || pendingMeta.group;
+    if (line.toUpperCase().startsWith('#EXTVLCOPT:')) {
+      const opt = line.slice('#EXTVLCOPT:'.length).trim();
+      const lowerOpt = opt.toLowerCase();
+      if (lowerOpt.startsWith('http-referrer=') || lowerOpt.startsWith('http-referer=')) {
+        pendingReferer = opt.split('=').slice(1).join('=').trim() || undefined;
+      } else if (lowerOpt.startsWith('http-user-agent=')) {
+        pendingUa = opt.split('=').slice(1).join('=').trim() || undefined;
+      }
       continue;
     }
 
-    if (raw.startsWith('#')) {
+    if (line.toUpperCase().startsWith('#EXTGRP:')) {
+      const grp = line.slice('#EXTGRP:'.length).trim();
+      if (pendingInfo && grp) {
+        pendingInfo.group = normalizeGroupName(grp, options?.defaultGroup || 'Ümumi');
+      }
       continue;
     }
 
-    // Treat as stream URL
-    const isHttp = /^https?:\/\//i.test(raw);
-    if (!isHttp) {
-      skippedEntries++;
-      pendingMeta = null;
+    if (line.startsWith('#')) {
       continue;
     }
 
-    if (seenUrls.has(raw)) {
-      duplicateCount++;
-      pendingMeta = null;
+    const streamUrl = sanitizeStreamUrl(line);
+    if (!streamUrl) {
+      if (pendingInfo) {
+        warnings.push(`"${pendingInfo.name}" kanalı üçün etibarsız URL ötürüldü.`);
+        pendingInfo = null;
+      }
       continue;
     }
-    seenUrls.add(raw);
 
-    const meta = pendingMeta ?? {
-      name: `Kanal ${channels.length + 1}`,
-      group: 'Digər kanallar',
-      catchupSupported: false,
+    const info = pendingInfo ?? {
+      name: `Kanal ${seq}`,
+      tvgId: '',
+      tvgName: `Kanal ${seq}`,
+      logo: '',
+      group: options?.defaultGroup || 'Ümumi',
     };
 
-    const channelIndex = channels.length;
-    const id = `${playlistId}:${channelIndex}`;
-    const shortText = meta.name
-      .replace(/[^a-zA-Z0-9ƏəÖöÜüĞğİıŞşÇçА-Яа-яЁё ]/g, '')
-      .trim()
-      .slice(0, 4)
-      .toUpperCase();
+    const isHttp = streamUrl.startsWith('http://');
+    const isGeoBlockedHint = /\[geo-?blocked\]/i.test(info.name);
+    const isNot247 = /\[not 24\/7\]/i.test(info.name);
 
     channels.push({
-      id,
+      id: makeStableId(playlistId, info.name, streamUrl, i),
       playlistId,
-      number: startingNumber + channelIndex,
-      name: meta.name,
-      logo: meta.logo,
-      logoText: shortText || 'TV',
-      group: meta.group,
-      categoryId: inferCategory(meta.group, meta.name),
-      streamUrl: raw,
-      tvgId: meta.tvgId,
-      language: inferLanguage(meta.group, meta.name),
-      catchupSupported: meta.catchupSupported,
-      quality: inferQuality(meta.name),
+      number: seq++,
+      name: info.name,
+      tvgId: info.tvgId,
+      tvgName: info.tvgName,
+      logo: info.logo,
+      group: info.group,
+      url: streamUrl,
+      referer: pendingReferer || info.referer,
+      userAgent: pendingUa || info.userAgent,
+      quality: info.quality,
+      availability: isHttp ? 'needs-proxy' : 'unknown',
+      availabilityNote: isGeoBlockedHint
+        ? 'Geo-məhdudiyyətli axın ola bilər'
+        : isNot247
+          ? '24/7 yayımlanmaya bilər'
+          : isHttp
+            ? 'HTTP axın — HTTPS brauzerdə proksi və ya Android ExoPlayer tələb olunur'
+            : undefined,
+      requiresProxy: isHttp,
     });
 
-    pendingMeta = null;
+    pendingInfo = null;
+    pendingReferer = undefined;
+    pendingUa = undefined;
   }
 
-  return { channels, epgUrl, skippedEntries, duplicateCount };
+  return { channels, warnings };
 }
 
-/**
- * Parse XMLTV timestamp format: YYYYMMDDHHMMSS +0400 (or Z / omitted offset)
- */
-export function parseXmltvDate(value: string): number | null {
-  const cleaned = value.trim();
+function parseXmltvDate(raw: string): number {
+  if (!raw) return 0;
+  const cleaned = raw.trim();
   const match = cleaned.match(
-    /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\s*([+-]\d{4}|Z))?/
+    /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4}|Z)?$/
   );
-  if (!match) return null;
-  const [, y, m, d, hh, mm, ss, tz] = match;
-  let iso = `${y}-${m}-${d}T${hh}:${mm}:${ss}`;
-  if (!tz || tz === 'Z') {
-    iso += 'Z';
-  } else {
-    iso += `${tz.slice(0, 3)}:${tz.slice(3)}`;
+  if (!match) return 0;
+  const [, y, mo, d, h, mi, s = '00', tz = '+0000'] = match;
+  let offsetStr = 'Z';
+  if (tz && tz !== 'Z') {
+    offsetStr = `${tz.slice(0, 3)}:${tz.slice(3, 5)}`;
   }
+  const iso = `${y}-${mo}-${d}T${h}:${mi}:${s}${offsetStr}`;
   const ts = Date.parse(iso);
-  return Number.isFinite(ts) ? ts : null;
+  return Number.isNaN(ts) ? 0 : ts;
 }
 
-export interface XmltvParseResult {
+export interface ParsedXmltvResult {
+  channels: EpgChannel[];
   programmes: EpgProgramme[];
-  channelNameMap: Record<string, string>;
 }
 
-/**
- * Real XMLTV parser using DOMParser. Matches programmes to loaded channels by tvg-id or name.
- */
-export function parseXmltv(xmlString: string, channels: Channel[]): XmltvParseResult {
+export function parseXmltv(xmlString: string): ParsedXmltvResult {
+  if (!xmlString || typeof xmlString !== 'string') {
+    return { channels: [], programmes: [] };
+  }
   const parser = new DOMParser();
   const doc = parser.parseFromString(xmlString, 'application/xml');
-  const parseError = doc.querySelector('parsererror');
-  if (parseError) {
+  const parseErr = doc.querySelector('parsererror');
+  if (parseErr) {
     throw new Error('XMLTV faylı düzgün XML formatında deyil.');
   }
 
-  const channelNameMap: Record<string, string> = {};
-  doc.querySelectorAll('channel').forEach((node) => {
-    const id = node.getAttribute('id') || '';
-    const name = node.querySelector('display-name')?.textContent?.trim() || '';
-    if (id && name) channelNameMap[id] = name;
+  const channels: EpgChannel[] = [];
+  const channelNodes = doc.querySelectorAll('channel');
+  channelNodes.forEach((node) => {
+    const id = node.getAttribute('id')?.trim() || '';
+    if (!id) return;
+    const displayName =
+      node.querySelector('display-name')?.textContent?.trim() || id;
+    const icon = sanitizeStreamUrl(
+      node.querySelector('icon')?.getAttribute('src') || ''
+    );
+    channels.push({ id, displayName, icon: icon || undefined });
   });
 
-  // Build quick lookup tables
-  const byTvgId = new Map<string, Channel[]>();
-  const byNormName = new Map<string, Channel[]>();
-  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9əöüğışçа-яё]+/gi, '');
-
-  for (const ch of channels) {
-    if (ch.tvgId) {
-      const key = ch.tvgId.toLowerCase();
-      byTvgId.set(key, [...(byTvgId.get(key) || []), ch]);
-    }
-    const nk = norm(ch.name);
-    if (nk) {
-      byNormName.set(nk, [...(byNormName.get(nk) || []), ch]);
-    }
-  }
-
   const programmes: EpgProgramme[] = [];
-  let idx = 0;
+  const progNodes = doc.querySelectorAll('programme');
+  progNodes.forEach((node, idx) => {
+    const channelId = node.getAttribute('channel')?.trim() || '';
+    const start = parseXmltvDate(node.getAttribute('start') || '');
+    const stop = parseXmltvDate(node.getAttribute('stop') || '');
+    if (!channelId || !start || !stop || stop <= start) return;
 
-  doc.querySelectorAll('programme').forEach((node) => {
-    const tvgId = (node.getAttribute('channel') || '').trim();
-    const startStr = node.getAttribute('start') || '';
-    const stopStr = node.getAttribute('stop') || '';
-    const start = parseXmltvDate(startStr);
-    const end = parseXmltvDate(stopStr);
-    if (!tvgId || start === null || end === null || end <= start) return;
+    const title =
+      node.querySelector('title')?.textContent?.trim() || 'Proqram';
+    const desc = node.querySelector('desc')?.textContent?.trim() || '';
+    const category =
+      node.querySelector('category')?.textContent?.trim() || undefined;
 
-    const title = node.querySelector('title')?.textContent?.trim() || '';
-    if (!title) return;
-    const description = node.querySelector('desc')?.textContent?.trim() || undefined;
-    const category = node.querySelector('category')?.textContent?.trim() || undefined;
-
-    let matched = byTvgId.get(tvgId.toLowerCase()) || [];
-    if (!matched.length && channelNameMap[tvgId]) {
-      matched = byNormName.get(norm(channelNameMap[tvgId])) || [];
-    }
-    if (!matched.length) {
-      matched = byNormName.get(norm(tvgId)) || [];
-    }
-
-    for (const ch of matched) {
-      programmes.push({
-        id: `${ch.id}:${start}:${idx++}`,
-        channelId: ch.id,
-        tvgId,
-        title,
-        description,
-        start,
-        end,
-        category,
-      });
-    }
+    programmes.push({
+      id: `${channelId}_${start}_${idx}`,
+      channelId,
+      start,
+      stop,
+      title,
+      desc,
+      category,
+    });
   });
 
   programmes.sort((a, b) => a.start - b.start);
-  return { programmes, channelNameMap };
+  return { channels, programmes };
+}
+
+export function matchChannelToEpgId(
+  channel: Channel,
+  epgChannels: EpgChannel[]
+): string | null {
+  if (!epgChannels.length) return null;
+  if (channel.tvgId) {
+    const exact = epgChannels.find((ec) => ec.id === channel.tvgId);
+    if (exact) return exact.id;
+    const lower = channel.tvgId.toLowerCase();
+    const ci = epgChannels.find((ec) => ec.id.toLowerCase() === lower);
+    if (ci) return ci.id;
+    const base = lower.split('@')[0];
+    const baseMatch = epgChannels.find(
+      (ec) => ec.id.toLowerCase().split('@')[0] === base
+    );
+    if (baseMatch) return baseMatch.id;
+  }
+
+  const nameLower = channel.name
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .trim();
+  const byName = epgChannels.find(
+    (ec) => ec.displayName.toLowerCase().trim() === nameLower
+  );
+  return byName ? byName.id : null;
+}
+
+export function formatClock(ms: number): string {
+  const d = new Date(ms);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function formatDurationMinutes(start: number, stop: number): string {
+  const mins = Math.max(1, Math.round((stop - start) / 60000));
+  if (mins >= 60) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m ? `${h} saat ${m} dəq` : `${h} saat`;
+  }
+  return `${mins} dəq`;
 }

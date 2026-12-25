@@ -1,303 +1,240 @@
-import React, { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
-  ArchiveRestore,
-  Download,
-  FileText,
-  Folder,
-  Menu,
-  Pencil,
+  AlertCircle,
+  Check,
+  Edit3,
+  FolderCog,
+  Loader2,
   Plus,
   RefreshCw,
+  ToggleLeft,
+  ToggleRight,
   Trash2,
+  X,
 } from 'lucide-react';
-import { BackupPayload, Playlist, ScreenId } from '../types/iptv';
+import type { Playlist } from '../types/iptv';
 
 interface PlaylistsScreenProps {
   playlists: Playlist[];
-  onNavigate: (screen: ScreenId) => void;
-  onOpenMenu: () => void;
-  onRefreshPlaylist: (id: string) => Promise<void>;
-  onRenamePlaylist: (id: string, newName: string) => void;
-  onDeletePlaylist: (id: string) => void;
-  onTogglePlaylist: (id: string) => void;
-  onExportBackup: () => void;
-  onImportBackup: (payload: BackupPayload) => void;
-  refreshingId: string | null;
+  onAddClick: () => void;
+  onToggleEnabled: (playlistId: string) => void;
+  onRefresh: (playlistId: string) => Promise<void>;
+  onRename: (playlistId: string, newName: string) => void;
+  onDelete: (playlistId: string) => void;
 }
 
-/**
- * Image 06 exact layout:
- * - Pure #050505 black canvas (no bulky extra top header bar)
- * - Left wide #111111 panel titled "Playlistlər" with compact rows (selected = solid #0878F9)
- * - Green "+ Playlist əlavə et" directly below left panel
- * - Right compact vertical #111111 panel: Yenilə, Adını dəyiş, Sil, Backup et, Restore et
- */
-export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
+export function PlaylistsScreen({
   playlists,
-  onNavigate,
-  onOpenMenu,
-  onRefreshPlaylist,
-  onRenamePlaylist,
-  onDeletePlaylist,
-  onTogglePlaylist,
-  onExportBackup,
-  onImportBackup,
-  refreshingId,
-}) => {
-  const [selectedId, setSelectedId] = useState<string>(playlists[0]?.id || '');
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [renameValue, setRenameValue] = useState('');
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const restoreInputRef = useRef<HTMLInputElement | null>(null);
+  onAddClick,
+  onToggleEnabled,
+  onRefresh,
+  onRename,
+  onDelete,
+}: PlaylistsScreenProps) {
+  const [refreshingId, setRefreshingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
 
-  const selected = playlists.find((p) => p.id === selectedId) || playlists[0] || null;
-
-  const handleRenameConfirm = () => {
-    if (!selected || !renameValue.trim()) return;
-    onRenamePlaylist(selected.id, renameValue.trim());
-    setRenameOpen(false);
-  };
-
-  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleRefresh = async (id: string) => {
+    setRefreshingId(id);
     try {
-      const parsed = JSON.parse(await file.text()) as BackupPayload;
-      if (!Array.isArray(parsed.playlists) || !Array.isArray(parsed.channels)) {
-        setFeedback('Backup faylının strukturu yanlışdır.');
-        return;
-      }
-      onImportBackup(parsed);
-      setFeedback('Backup bərpa edildi.');
-    } catch {
-      setFeedback('Backup faylı oxuna bilmədi.');
+      await onRefresh(id);
     } finally {
-      e.target.value = '';
+      setRefreshingId(null);
     }
   };
 
+  const commitRename = (id: string) => {
+    const trimmed = editingName.trim();
+    if (trimmed) {
+      onRename(id, trimmed);
+    }
+    setEditingId(null);
+    setEditingName('');
+  };
+
   return (
-    <div className="h-full w-full bg-[#050505] text-white flex flex-col justify-center px-8 lg:px-14 py-8 overflow-y-auto">
-      <input
-        ref={restoreInputRef}
-        type="file"
-        accept="application/json,.json"
-        onChange={handleRestoreFile}
-        className="hidden"
-      />
-
-      <div className="w-full max-w-[1180px] mx-auto">
-        {/* Heading aligned with Image 06 */}
-        <div className="flex items-center justify-between mb-5">
-          <h1 className="text-[32px] font-semibold text-white tracking-tight">Playlistlər</h1>
-          <button
-            type="button"
-            data-tv-focusable="true"
-            onClick={onOpenMenu}
-            className="p-2 rounded-[5px] text-[#A8A8A8] hover:text-white hover:bg-[#171717]"
-            aria-label="Bütün ekranlar"
-            title="Bütün ekranlar (M)"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#121417] text-[#F1F3F5]">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#31363F] bg-[#16181C] px-5 py-3.5">
+        <div>
+          <h1 className="text-lg font-semibold text-[#F1F3F5]">Pleylistlər</h1>
+          <p className="text-xs text-[#9AA0A6]">
+            M3U URL, lokal .m3u/.m3u8 faylı və ya Xtream Codes hesablarını idarə edin.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={onAddClick}
+          className="tv-btn-primary inline-flex h-10 items-center gap-2 rounded-md px-4 text-xs font-semibold whitespace-nowrap"
+        >
+          <Plus className="h-4 w-4" />
+          Yeni pleylist
+        </button>
+      </header>
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
-          {/* Left wide list container matching Image 06 */}
-          <div className="flex-1 w-full">
-            <div className="bg-[#0e0e0e] border border-[#292929] rounded-[10px] overflow-hidden">
-              {playlists.length === 0 ? (
-                <div className="px-6 py-12 text-center text-[#A8A8A8] text-[17px]">
-                  Heç bir playlist əlavə edilməyib.
-                </div>
-              ) : (
-                playlists.map((pl) => {
-                  const isSelected = selected?.id === pl.id;
-                  return (
-                    <div
-                      key={pl.id}
-                      onClick={() => setSelectedId(pl.id)}
-                      onDoubleClick={() => onTogglePlaylist(pl.id)}
-                      className={`flex items-center justify-between gap-4 px-6 h-[72px] border-b border-[#222] last:border-b-0 cursor-pointer transition-colors ${
-                        isSelected ? 'bg-[#0878F9] text-white' : 'hover:bg-[#171717] text-white'
-                      }`}
-                    >
-                      <div className="flex items-center gap-4 min-w-0">
-                        {pl.type === 'm3u_file' ? (
-                          <FileText className="w-7 h-7 shrink-0" />
-                        ) : (
-                          <Folder className="w-7 h-7 shrink-0" />
-                        )}
-                        <div className="min-w-0">
-                          <div className="text-[22px] font-medium truncate">
-                            {pl.name}
-                            {!pl.enabled && (
-                              <span className="ml-2 text-[14px] opacity-75">(Deaktiv)</span>
-                            )}
-                          </div>
-                          {pl.lastError && (
-                            <div className="text-[12.5px] text-[#fca5a5] truncate">
-                              {pl.lastError}
-                            </div>
-                          )}
+      <div className="flex-1 overflow-y-auto p-5">
+        {playlists.length === 0 ? (
+          <div className="tv-card mx-auto mt-12 flex max-w-md flex-col items-center gap-3 rounded-lg p-8 text-center">
+            <FolderCog className="h-9 w-9 text-[#6E757D]" />
+            <p className="text-sm font-semibold text-[#F1F3F5]">Pleylist yoxdur</p>
+            <p className="text-xs text-[#9AA0A6]">
+              Canlı kanalları yükləmək üçün M3U URL, lokal fayl və ya Xtream Codes hesabı əlavə edin.
+            </p>
+            <button
+              type="button"
+              onClick={onAddClick}
+              className="tv-btn-primary h-9 rounded-md px-4 text-xs font-semibold"
+            >
+              İlk pleylisti əlavə et
+            </button>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-5xl space-y-3">
+            {playlists.map((pl) => {
+              const isEditing = editingId === pl.id;
+              const isRefreshing = refreshingId === pl.id;
+              const typeLabel =
+                pl.type === 'builtin'
+                  ? 'Başlanğıc'
+                  : pl.type === 'url'
+                    ? 'M3U URL'
+                    : pl.type === 'file'
+                      ? 'Lokal Fayl'
+                      : 'Xtream Codes';
+
+              return (
+                <div
+                  key={pl.id}
+                  className="tv-card rounded-lg border border-[#31363F] bg-[#1A1D21] p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      {isEditing ? (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={editingName}
+                            onChange={(e) => setEditingName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') commitRename(pl.id);
+                              if (e.key === 'Escape') setEditingId(null);
+                            }}
+                            autoFocus
+                            className="h-9 w-full max-w-sm rounded-md px-3 text-sm"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => commitRename(pl.id)}
+                            aria-label="Təsdiqlə"
+                            className="tv-btn-primary flex h-9 w-9 items-center justify-center rounded-md"
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            aria-label="Ləğv et"
+                            className="tv-btn flex h-9 w-9 items-center justify-center rounded-md"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
                         </div>
+                      ) : (
+                        <h2 className="truncate text-[15px] font-semibold text-[#F1F3F5]">
+                          {pl.name}
+                        </h2>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9AA0A6]">
+                        <span>{typeLabel}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono-tabular text-[#D0D5DC]">
+                          {pl.channelCount} kanal
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{pl.enabled ? 'Aktivdir' : 'Deaktivdir'}</span>
+                        {pl.lastUpdated && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              Yenilənib: {new Date(pl.lastUpdated).toLocaleString('az-AZ')}
+                            </span>
+                          </>
+                        )}
                       </div>
 
-                      <span className="text-[21px] font-medium tabular-nums whitespace-nowrap shrink-0">
-                        {pl.channelCount} kanalı
-                      </span>
+                      {pl.sourceUrl && (
+                        <p className="truncate font-mono-tabular text-[11px] text-[#9AA0A6]">
+                          {pl.sourceUrl}
+                        </p>
+                      )}
+
+                      {pl.lastError && (
+                        <div className="mt-1 inline-flex items-center gap-1.5 rounded border border-[#69363C] bg-[#3A2326] px-2.5 py-1 text-[11px] text-[#FFD7D7]">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          {pl.lastError}
+                        </div>
+                      )}
                     </div>
-                  );
-                })
-              )}
-            </div>
 
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => onNavigate('add-playlist')}
-              className="mt-6 inline-flex items-center gap-3.5 text-[#22c55e] hover:text-[#4ade80] text-[22px] font-medium"
-            >
-              <span className="w-7 h-7 rounded-full bg-[#22c55e] text-black flex items-center justify-center">
-                <Plus className="w-4 h-4 stroke-[3]" />
-              </span>
-              <span>Playlist əlavə et</span>
-            </button>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onToggleEnabled(pl.id)}
+                        className="tv-btn inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap"
+                      >
+                        {pl.enabled ? (
+                          <ToggleRight className="h-4 w-4 text-[#64B5F6]" />
+                        ) : (
+                          <ToggleLeft className="h-4 w-4 text-[#9AA0A6]" />
+                        )}
+                        {pl.enabled ? 'Aktiv' : 'Sönülü'}
+                      </button>
 
-            {feedback && <p className="mt-3 text-[14px] text-[#A8A8A8]">{feedback}</p>}
+                      {(pl.type === 'url' || pl.type === 'xtream' || pl.type === 'builtin') && (
+                        <button
+                          type="button"
+                          disabled={isRefreshing}
+                          onClick={() => handleRefresh(pl.id)}
+                          className="tv-btn inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap"
+                        >
+                          {isRefreshing ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#64B5F6]" />
+                          ) : (
+                            <RefreshCw className="h-3.5 w-3.5 text-[#64B5F6]" />
+                          )}
+                          Yenilə
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(pl.id);
+                          setEditingName(pl.name);
+                        }}
+                        className="tv-btn inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Adını dəyiş
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onDelete(pl.id)}
+                        className="tv-btn-danger inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Sil
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-
-          {/* Right vertical action box matching Image 06 */}
-          <aside className="w-full lg:w-[320px] bg-[#0e0e0e] border border-[#292929] rounded-[10px] p-3 shrink-0 space-y-1.5">
-            <button
-              type="button"
-              data-tv-focusable="true"
-              disabled={!selected || refreshingId === selected.id}
-              onClick={async () => {
-                if (!selected) return;
-                await onRefreshPlaylist(selected.id);
-              }}
-              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#0878F9] disabled:opacity-40 transition-colors"
-            >
-              <RefreshCw
-                className={`w-6 h-6 shrink-0 ${refreshingId === selected?.id ? 'animate-spin' : ''}`}
-              />
-              <span>Yenilə</span>
-            </button>
-
-            <button
-              type="button"
-              data-tv-focusable="true"
-              disabled={!selected}
-              onClick={() => {
-                if (!selected) return;
-                setRenameValue(selected.name);
-                setRenameOpen(true);
-              }}
-              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#0878F9] disabled:opacity-40 transition-colors"
-            >
-              <Pencil className="w-6 h-6 shrink-0" />
-              <span>Adını dəyiş</span>
-            </button>
-
-            <button
-              type="button"
-              data-tv-focusable="true"
-              disabled={!selected}
-              onClick={() => setConfirmDeleteOpen(true)}
-              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#dc2626] disabled:opacity-40 transition-colors"
-            >
-              <Trash2 className="w-6 h-6 shrink-0" />
-              <span>Sil</span>
-            </button>
-
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => {
-                onExportBackup();
-                setFeedback('Backup faylı yükləndi.');
-              }}
-              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#0878F9] transition-colors"
-            >
-              <Download className="w-6 h-6 shrink-0" />
-              <span>Backup et</span>
-            </button>
-
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => restoreInputRef.current?.click()}
-              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#0878F9] transition-colors"
-            >
-              <ArchiveRestore className="w-6 h-6 shrink-0" />
-              <span>Restore et</span>
-            </button>
-          </aside>
-        </div>
+        )}
       </div>
-
-      {renameOpen && selected && (
-        <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-[420px] bg-[#111111] border border-[#292929] rounded-[8px] p-6">
-            <h3 className="text-[18px] font-semibold text-white mb-4">Adını dəyiş</h3>
-            <input
-              autoFocus
-              type="text"
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-white outline-none"
-            />
-            <div className="mt-5 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setRenameOpen(false)}
-                className="px-4 py-2 rounded-[5px] hover:bg-[#171717] text-[#E5E5E5] text-[14px]"
-              >
-                Ləğv et
-              </button>
-              <button
-                type="button"
-                onClick={handleRenameConfirm}
-                className="px-5 py-2 rounded-[5px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[14px] font-semibold"
-              >
-                Yadda saxla
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {confirmDeleteOpen && selected && (
-        <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-[420px] bg-[#111111] border border-[#292929] rounded-[8px] p-6">
-            <h3 className="text-[18px] font-semibold text-white">Playlisti silmək?</h3>
-            <p className="text-[13.5px] text-[#A8A8A8] mt-2">
-              <strong className="text-white">{selected.name}</strong> ({selected.channelCount} kanal) silinəcək.
-            </p>
-            <div className="mt-5 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteOpen(false)}
-                className="px-4 py-2 rounded-[5px] hover:bg-[#171717] text-[#E5E5E5] text-[14px]"
-              >
-                Ləğv et
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onDeletePlaylist(selected.id);
-                  setConfirmDeleteOpen(false);
-                }}
-                className="px-5 py-2 rounded-[5px] bg-[#dc2626] hover:bg-[#ef4444] text-white text-[14px] font-semibold"
-              >
-                Sil
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
-};
+}

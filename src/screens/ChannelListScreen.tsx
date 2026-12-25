@@ -1,292 +1,267 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Menu, Search, X } from 'lucide-react';
-import { CategoryId, Channel, EpgProgramme, ScreenId } from '../types/iptv';
-import { Sidebar } from '../components/Sidebar';
+import { useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle2,
+  Heart,
+  Loader2,
+  Maximize2,
+  Play,
+  Search,
+  ShieldAlert,
+} from 'lucide-react';
+import type { Channel, StreamProbeResult } from '../types/iptv';
 import { ChannelLogo } from '../components/ChannelLogo';
-import { VideoPlayerEngine } from '../components/VideoPlayerEngine';
 
 interface ChannelListScreenProps {
-  activeCategory: CategoryId;
-  onSelectCategory: (cat: CategoryId) => void;
-  onNavigate: (screen: ScreenId) => void;
-  onOpenMenu: () => void;
+  title: string;
+  subtitle: string;
   channels: Channel[];
-  programmes: EpgProgramme[];
-  selectedChannel: Channel | null;
-  onSelectChannel: (ch: Channel) => void;
-  onOpenFullscreen: (ch: Channel) => void;
-  previewDelayMs: number;
-  clockText: string;
-  showClock: boolean;
+  activeChannelId: string | null;
+  favorites: string[];
+  emptyMessage: string;
+  onSelectAndPlay: (channel: Channel, fullscreen: boolean) => void;
+  onToggleFavorite: (channelId: string) => void;
+  onProbeChannel: (channel: Channel) => Promise<StreamProbeResult>;
 }
 
-function formatHHMM(ts: number): string {
-  const d = new Date(ts);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-/**
- * Image 03 exact layout:
- * - Left #080808 sidebar with logo + 8 categories only
- * - Right pure #050505 area:
- *   - Compact top-right: Search + Clock (21:48) + Menu trigger
- *   - Upper-right wide 16:9 mini live preview with dark bottom scrim (title left, time right)
- *   - Lower-right flush compact stacked rows: 001 | Logo | Name (solid #0878F9 selected row)
- */
-export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
-  activeCategory,
-  onSelectCategory,
-  onNavigate,
-  onOpenMenu,
+export function ChannelListScreen({
+  title,
+  subtitle,
   channels,
-  programmes,
-  selectedChannel,
-  onSelectChannel,
-  onOpenFullscreen,
-  previewDelayMs,
-  clockText,
-  showClock,
-}) => {
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [focusedIndex, setFocusedIndex] = useState(0);
-  const [previewChannel, setPreviewChannel] = useState<Channel | null>(selectedChannel);
-  const debounceRef = useRef<number | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
+  activeChannelId,
+  favorites,
+  emptyMessage,
+  onSelectAndPlay,
+  onToggleFavorite,
+  onProbeChannel,
+}: ChannelListScreenProps) {
+  const [search, setSearch] = useState('');
+  const [groupFilter, setGroupFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'playable' | 'unavailable'>('all');
+  const [probingId, setProbingId] = useState<string | null>(null);
+  const [probeMap, setProbeMap] = useState<Record<string, StreamProbeResult>>({});
 
-  const filteredChannels = useMemo(() => {
-    const base =
-      activeCategory === 'all'
-        ? channels
-        : channels.filter((c) => c.categoryId === activeCategory);
-    if (!query.trim()) return base;
-    const q = query.toLowerCase();
-    return base.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.group.toLowerCase().includes(q) ||
-        String(c.number).includes(q)
-    );
-  }, [channels, activeCategory, query]);
+  const groups = useMemo(() => {
+    const set = new Set<string>();
+    for (const ch of channels) set.add(ch.group);
+    return Array.from(set);
+  }, [channels]);
 
-  useEffect(() => {
-    if (!selectedChannel) {
-      setFocusedIndex(0);
-      return;
-    }
-    const idx = filteredChannels.findIndex((c) => c.id === selectedChannel.id);
-    if (idx >= 0) setFocusedIndex(idx);
-  }, [selectedChannel, filteredChannels]);
-
-  const activeFocusedChannel =
-    filteredChannels[focusedIndex] || selectedChannel || filteredChannels[0] || null;
-
-  // 600ms debounced preview loading
-  useEffect(() => {
-    if (debounceRef.current !== null) {
-      window.clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    if (!activeFocusedChannel) {
-      setPreviewChannel(null);
-      return;
-    }
-    if (previewChannel?.id === activeFocusedChannel.id) return;
-
-    debounceRef.current = window.setTimeout(() => {
-      setPreviewChannel(activeFocusedChannel);
-      onSelectChannel(activeFocusedChannel);
-    }, previewDelayMs);
-
-    return () => {
-      if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFocusedChannel?.id, previewDelayMs]);
-
-  // D-pad remote keyboard controls
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === 'INPUT') return;
-      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
-        e.preventDefault();
-        setFocusedIndex((prev) => Math.min(filteredChannels.length - 1, prev + 1));
-      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-        e.preventDefault();
-        setFocusedIndex((prev) => Math.max(0, prev - 1));
-      } else if (e.key === 'Enter' && activeFocusedChannel) {
-        if (document.activeElement?.tagName !== 'BUTTON') {
-          e.preventDefault();
-          onOpenFullscreen(activeFocusedChannel);
-        }
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return channels.filter((ch) => {
+      if (groupFilter !== 'ALL' && ch.group !== groupFilter) return false;
+      if (statusFilter === 'playable' && (!ch.url || ch.availability === 'unavailable')) {
+        return false;
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [filteredChannels.length, activeFocusedChannel, onOpenFullscreen]);
+      if (statusFilter === 'unavailable' && ch.url && ch.availability !== 'unavailable') {
+        return false;
+      }
+      if (
+        q &&
+        !ch.name.toLowerCase().includes(q) &&
+        !ch.group.toLowerCase().includes(q) &&
+        !ch.tvgId.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [channels, groupFilter, statusFilter, search]);
 
-  useEffect(() => {
-    const el = listRef.current?.querySelector(`[data-ch-idx="${focusedIndex}"]`);
-    if (el instanceof HTMLElement) el.scrollIntoView({ block: 'nearest' });
-  }, [focusedIndex]);
-
-  const currentProgramme = useMemo(() => {
-    if (!previewChannel) return null;
-    const now = Date.now();
-    return (
-      programmes.find(
-        (p) => p.channelId === previewChannel.id && p.start <= now && p.end >= now
-      ) || null
-    );
-  }, [programmes, previewChannel]);
+  const handleProbe = async (ch: Channel) => {
+    if (!ch.url || probingId) return;
+    setProbingId(ch.id);
+    try {
+      const result = await onProbeChannel(ch);
+      setProbeMap((prev) => ({ ...prev, [ch.id]: result }));
+    } finally {
+      setProbingId(null);
+    }
+  };
 
   return (
-    <div className="flex h-full w-full bg-[#050505] text-white overflow-hidden">
-      <Sidebar
-        activeCategory={activeCategory}
-        activeScreen="channels"
-        onSelectCategory={onSelectCategory}
-        onNavigate={onNavigate}
-      />
-
-      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#050505] overflow-hidden">
-        {/* Minimal top-right bar matching Image 03 (Search + Clock) */}
-        <header className="px-6 py-3 flex items-center justify-end gap-4 shrink-0">
-          {searchOpen ? (
-            <div className="mr-auto flex items-center gap-2 bg-[#111111] border border-[#0878F9] rounded-[6px] px-3 py-1.5 w-[260px]">
-              <Search className="w-4 h-4 text-[#A8A8A8] shrink-0" />
-              <input
-                autoFocus
-                type="text"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setFocusedIndex(0);
-                }}
-                placeholder="Kanal axtar..."
-                className="bg-transparent text-[14.5px] text-white placeholder-[#777] outline-none w-full"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setSearchOpen(false);
-                }}
-                className="text-[#A8A8A8] hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            data-tv-focusable="true"
-            onClick={onOpenMenu}
-            className="p-1.5 rounded-[5px] text-[#A8A8A8] hover:text-white hover:bg-[#171717]"
-            aria-label="Bütün ekranlar"
-            title="Bütün ekranlar (M)"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            data-tv-focusable="true"
-            onClick={() => setSearchOpen((v) => !v)}
-            className="p-1.5 rounded-[5px] text-[#E5E5E5] hover:bg-[#171717]"
-            aria-label="Axtarış"
-          >
-            <Search className="w-6 h-6" />
-          </button>
-          {showClock && (
-            <span className="text-[28px] font-medium text-white tabular-nums pl-1 leading-none">
-              {clockText}
-            </span>
-          )}
-        </header>
-
-        {/* Upper-right wide mini live preview player (~44% height) matching Image 03 */}
-        <div className="px-5 pb-3 shrink-0 h-[44%] min-h-[220px] max-h-[320px]">
-          <div
-            className="relative w-full h-full bg-[#111111] rounded-[6px] overflow-hidden cursor-pointer border border-[#1f1f1f]"
-            onClick={() => previewChannel && onOpenFullscreen(previewChannel)}
-          >
-            <VideoPlayerEngine
-              streamUrl={previewChannel?.streamUrl}
-              title={previewChannel ? previewChannel.name : 'Canlı önbaxış'}
-              muted
-              compact
-              onAddPlaylist={() => onNavigate('add-playlist')}
-            />
-
-            {/* Bottom dark info bar overlaid on preview matching Image 03 */}
-            {previewChannel && (
-              <div className="pointer-events-none absolute bottom-0 inset-x-0 bg-black/80 px-5 py-3 flex items-end justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="text-[22px] font-semibold text-white truncate leading-tight">
-                    {currentProgramme ? currentProgramme.title : previewChannel.name}
-                  </div>
-                  <div className="text-[14px] text-[#C8C8C8] truncate">
-                    {previewChannel.group}
-                  </div>
-                </div>
-                <span className="text-[20px] text-[#E5E5E5] tabular-nums shrink-0">
-                  {currentProgramme
-                    ? `${formatHHMM(currentProgramme.start)} – ${formatHHMM(currentProgramme.end)}`
-                    : clockText}
-                </span>
-              </div>
-            )}
-          </div>
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#121417] text-[#F1F3F5]">
+      {/* Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#31363F] bg-[#16181C] px-5 py-3.5">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-semibold text-[#F1F3F5]">{title}</h1>
+          <p className="text-xs text-[#9AA0A6]">
+            {subtitle} · <span className="font-mono-tabular">{filtered.length}</span> kanal
+          </p>
         </div>
 
-        {/* Flush TV-scale vertical channel list matching Image 03 (~6 visible rows) */}
-        <div
-          ref={listRef}
-          className="flex-1 overflow-y-auto px-5 pb-3"
-          role="listbox"
-          aria-label="Kanallar"
-        >
-          {filteredChannels.map((ch, idx) => {
-            const isFocused = idx === focusedIndex;
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9AA0A6]" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Ad və ya ID ilə axtar..."
+              className="h-9 w-52 rounded-md pl-8 pr-3 text-xs"
+            />
+          </div>
+          <select
+            value={groupFilter}
+            onChange={(e) => setGroupFilter(e.target.value)}
+            aria-label="Qrup filtri"
+            className="h-9 rounded-md px-3 text-xs"
+          >
+            <option value="ALL">Bütün qruplar</option>
+            {groups.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as 'all' | 'playable' | 'unavailable')
+            }
+            aria-label="Status filtri"
+            className="h-9 rounded-md px-3 text-xs"
+          >
+            <option value="all">Bütün statuslar</option>
+            <option value="playable">Yayımı olanlar</option>
+            <option value="unavailable">Əlçatan olmayanlar</option>
+          </select>
+        </div>
+      </header>
 
-            return (
-              <div
-                key={ch.id}
-                data-ch-idx={idx}
-                onClick={() => {
-                  if (isFocused) onOpenFullscreen(ch);
-                  else setFocusedIndex(idx);
-                }}
-                onDoubleClick={() => onOpenFullscreen(ch)}
-                role="option"
-                aria-selected={isFocused}
-                className={`flex items-center gap-5 px-4 h-[58px] cursor-pointer transition-colors ${
-                  isFocused
-                    ? 'bg-[#0878F9] text-white rounded-[6px]'
-                    : 'bg-[#050505] hover:bg-[#111111] text-white border-b border-[#191919]'
-                }`}
-              >
-                <span
-                  className={`font-mono text-[21px] w-11 tabular-nums shrink-0 ${
-                    isFocused ? 'text-white' : 'text-[#D4D4D4]'
+      {/* Channel Table / Rows */}
+      <div className="flex-1 overflow-y-auto p-4">
+        {filtered.length === 0 ? (
+          <div className="tv-card mx-auto mt-12 flex max-w-md flex-col items-center gap-2 rounded-lg p-8 text-center">
+            <AlertCircle className="h-8 w-8 text-[#6E757D]" />
+            <p className="text-sm font-semibold text-[#F1F3F5]">Kanal tapılmadı</p>
+            <p className="text-xs text-[#9AA0A6]">{emptyMessage}</p>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-6xl divide-y divide-[#252930] rounded-lg border border-[#31363F] bg-[#16181C]">
+            {filtered.map((ch) => {
+              const isSelected = activeChannelId === ch.id;
+              const isFav = favorites.includes(ch.id);
+              const probe = probeMap[ch.id];
+
+              return (
+                <div
+                  key={ch.id}
+                  data-selected={isSelected ? 'true' : 'false'}
+                  className={`flex flex-wrap items-center gap-3 px-4 py-2.5 transition-colors ${
+                    isSelected ? 'bg-[#2D323B]' : 'hover:bg-[#1F2329]'
                   }`}
                 >
-                  {String(ch.number).padStart(3, '0')}
-                </span>
-                <ChannelLogo channel={ch} size="md" />
-                <span className="text-[21px] font-medium truncate flex-1">{ch.name}</span>
-              </div>
-            );
-          })}
+                  <span className="font-mono-tabular w-7 shrink-0 text-right text-xs text-[#9AA0A6]">
+                    {ch.number}
+                  </span>
+                  <ChannelLogo src={ch.logo} name={ch.name} size="md" />
 
-          {filteredChannels.length === 0 && (
-            <div className="py-10 text-center text-[14px] text-[#A8A8A8]">
-              Uyğun kanal tapılmadı.
-            </div>
-          )}
-        </div>
-      </main>
+                  <div className="min-w-[180px] flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-medium text-[#F1F3F5]">
+                        {ch.name}
+                      </span>
+                      {ch.quality && (
+                        <span className="font-mono-tabular text-[11px] text-[#64B5F6]">
+                          {ch.quality}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#9AA0A6]">
+                      <span>{ch.group}</span>
+                      <span aria-hidden="true">·</span>
+                      {!ch.url || ch.availability === 'unavailable' ? (
+                        <span className="inline-flex items-center gap-1 text-[#EF9A9A]">
+                          <AlertCircle className="h-3 w-3" />
+                          Əlçatan deyil
+                        </span>
+                      ) : ch.availability === 'needs-proxy' ? (
+                        <span className="inline-flex items-center gap-1 text-[#FFD54F]">
+                          <ShieldAlert className="h-3 w-3" />
+                          Proksi / ExoPlayer
+                        </span>
+                      ) : ch.availability === 'verified' ? (
+                        <span className="inline-flex items-center gap-1 text-[#81C784]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Yoxlanılıb
+                        </span>
+                      ) : (
+                        <span>Yoxlanılmayıb</span>
+                      )}
+                    </div>
+                    {(probe || ch.availabilityNote) && (
+                      <p
+                        className={`mt-1 text-[11px] ${
+                          probe
+                            ? probe.ok
+                              ? 'text-[#A5D6A7]'
+                              : 'text-[#EF9A9A]'
+                            : 'text-[#9AA0A6]'
+                        }`}
+                      >
+                        {probe
+                          ? `HTTP ${probe.status || '—'} · ${probe.latencyMs}ms · ${probe.reason}`
+                          : ch.availabilityNote}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Row Actions */}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavorite(ch.id)}
+                      aria-label={isFav ? 'Sevimlilərdən sil' : 'Sevimlilərə əlavə et'}
+                      className="tv-btn flex h-9 w-9 items-center justify-center rounded-md"
+                    >
+                      <Heart
+                        className={`h-4 w-4 ${
+                          isFav ? 'fill-[#64B5F6] text-[#64B5F6]' : 'text-[#9AA0A6]'
+                        }`}
+                      />
+                    </button>
+                    {ch.url && (
+                      <button
+                        type="button"
+                        disabled={probingId === ch.id}
+                        onClick={() => handleProbe(ch)}
+                        title="Axını yoxla"
+                        className="tv-btn inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap"
+                      >
+                        {probingId === ch.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#64B5F6]" />
+                        ) : (
+                          <Activity className="h-3.5 w-3.5 text-[#64B5F6]" />
+                        )}
+                        Yoxla
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onSelectAndPlay(ch, false)}
+                      className="tv-btn inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Seç
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectAndPlay(ch, true)}
+                      className="tv-btn-primary inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-semibold whitespace-nowrap"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      İzlə
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
-};
+}
