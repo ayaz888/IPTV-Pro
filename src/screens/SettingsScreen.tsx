@@ -42,8 +42,8 @@ const SETTINGS_MENU: {
 
 /**
  * Image 12 exact layout:
- * - Left #080808 sidebar: "Parametrlər" heading + vertical items (active = solid #0878F9)
- * - Right #050505 content: "Parametrlər" left + Clock right
+ * - Left #16181C sidebar: "Parametrlər" heading + vertical items (active = solid #E8EAED)
+ * - Right #121417 content: "Parametrlər" left + Clock right
  * - Single flat #0e0e0e bordered list box with hairline rows, chevrons, and blue toggle switch
  */
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -76,7 +76,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       aria-label={label}
       aria-pressed={checked}
       className={`relative w-[62px] h-[34px] rounded-full transition-colors shrink-0 ${
-        checked ? 'bg-[#0878F9]' : 'bg-[#292929]'
+        checked ? 'bg-[#E8EAED]' : 'bg-[#31363F]'
       }`}
     >
       <span
@@ -88,16 +88,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   );
 
   return (
-    <div className="flex h-full w-full bg-[#050505] text-white overflow-hidden">
+    <div className="flex h-full w-full bg-[#121417] text-white overflow-hidden">
       {/* Left Settings Sidebar matching Image 12 */}
-      <aside className="w-[260px] lg:w-[330px] shrink-0 bg-[#080808] border-r border-[#1a1a1a] flex flex-col px-4 pt-7 pb-5">
+      <aside className="w-[260px] lg:w-[330px] shrink-0 bg-[#16181C] border-r border-[#1a1a1a] flex flex-col px-4 pt-7 pb-5">
         <div className="px-3.5 mb-6 flex items-center justify-between">
           <span className="text-[28px] font-semibold text-white">Parametrlər</span>
           <button
             type="button"
             data-tv-focusable="true"
             onClick={onOpenMenu}
-            className="p-1.5 rounded-[5px] text-[#A8A8A8] hover:text-white hover:bg-[#171717]"
+            className="p-1.5 rounded-[5px] text-[#9AA0A6] hover:text-white hover:bg-[#252930]"
             aria-label="Bütün ekranlar"
           >
             <Menu className="w-5 h-5" />
@@ -115,7 +115,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 data-tv-focusable="true"
                 onClick={() => setActiveTab(item.id)}
                 className={`w-full h-[54px] flex items-center gap-4 px-4 rounded-[8px] text-[19px] font-medium transition-colors whitespace-nowrap ${
-                  active ? 'bg-[#0878F9] text-white' : 'text-[#E5E5E5] hover:bg-[#171717]'
+                  active ? 'bg-[#E8EAED] text-[#121417]' : 'text-[#E5E5E5] hover:bg-[#252930]'
                 }`}
               >
                 <Icon className="w-[22px] h-[22px] shrink-0" />
@@ -127,7 +127,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             type="button"
             data-tv-focusable="true"
             onClick={() => onNavigate('channels')}
-            className="w-full h-[54px] flex items-center gap-4 px-4 rounded-[8px] text-[19px] font-medium text-[#E5E5E5] hover:bg-[#171717] whitespace-nowrap"
+            className="w-full h-[54px] flex items-center gap-4 px-4 rounded-[8px] text-[19px] font-medium text-[#E5E5E5] hover:bg-[#252930] whitespace-nowrap"
           >
             <Search className="w-[22px] h-[22px] shrink-0" />
             <span>Axtarış</span>
@@ -136,20 +136,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       </aside>
 
       {/* Right panel matching Image 12 */}
-      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#050505] overflow-y-auto px-12 py-10">
+      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#121417] overflow-y-auto px-12 py-10">
         <div className="flex items-center justify-between mb-6 max-w-[820px]">
           <h1 className="text-[28px] font-semibold text-white">Parametrlər</h1>
           <span className="text-[28px] font-medium text-white tabular-nums">{clockText}</span>
         </div>
 
-        <div className="max-w-[820px] bg-[#0e0e0e] border border-[#292929] rounded-[10px] divide-y divide-[#222] overflow-hidden">
+        <div className="max-w-[820px] bg-[#0e0e0e] border border-[#31363F] rounded-[10px] divide-y divide-[#222] overflow-hidden">
           {activeTab === 'player' && (
             <>
               <button
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => onNavigate('add-playlist')}
-                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#171717] text-left"
+                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#252930] text-left"
               >
                 <span className="text-[21px] font-medium text-white">Playlist əlavə et</span>
               </button>
@@ -158,10 +158,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => onNavigate('playlists')}
-                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#171717] text-left"
+                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#252930] text-left"
               >
                 <span className="text-[21px] font-medium text-white">Playlist-lər</span>
-                <ChevronRight className="w-7 h-7 text-[#A8A8A8]" />
+                <ChevronRight className="w-7 h-7 text-[#9AA0A6]" />
               </button>
 
               <div className="px-7 h-[68px] flex items-center justify-between gap-4">
@@ -177,20 +177,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => setActiveTab('epg')}
-                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#171717] text-left"
+                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#252930] text-left"
               >
                 <span className="text-[21px] font-medium text-white">EPG URL</span>
-                <ChevronRight className="w-7 h-7 text-[#A8A8A8]" />
+                <ChevronRight className="w-7 h-7 text-[#9AA0A6]" />
               </button>
 
               <button
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => setActiveTab('storage')}
-                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#171717] text-left"
+                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#252930] text-left"
               >
                 <span className="text-[21px] font-medium text-white">Yaddaşın idarə edilməsi</span>
-                <ChevronRight className="w-7 h-7 text-[#A8A8A8]" />
+                <ChevronRight className="w-7 h-7 text-[#9AA0A6]" />
               </button>
             </>
           )}
@@ -200,32 +200,32 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('add-playlist')}
-                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#171717] text-left"
+                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#252930] text-left"
               >
                 <span className="text-[17px] font-medium text-white">Playlist əlavə et</span>
-                <ChevronRight className="w-5 h-5 text-[#A8A8A8]" />
+                <ChevronRight className="w-5 h-5 text-[#9AA0A6]" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('playlists')}
-                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#171717] text-left"
+                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#252930] text-left"
               >
                 <span className="text-[17px] font-medium text-white">Playlist-ləri idarə et</span>
-                <ChevronRight className="w-5 h-5 text-[#A8A8A8]" />
+                <ChevronRight className="w-5 h-5 text-[#9AA0A6]" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('xtream')}
-                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#171717] text-left"
+                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#252930] text-left"
               >
                 <span className="text-[17px] font-medium text-white">Xtream Codes</span>
-                <ChevronRight className="w-5 h-5 text-[#A8A8A8]" />
+                <ChevronRight className="w-5 h-5 text-[#9AA0A6]" />
               </button>
               <div className="p-6 space-y-3">
                 <h3 className="text-[15px] font-semibold text-white">Film mənbələri</h3>
                 {settings.vodSources.map((src, idx) => (
                   <div key={src.id} className="space-y-1">
-                    <label className="block text-[12.5px] text-[#A8A8A8]">{src.name}</label>
+                    <label className="block text-[12.5px] text-[#9AA0A6]">{src.name}</label>
                     <input
                       type="url"
                       value={src.url}
@@ -236,7 +236,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         onUpdateSettings({ vodSources: next });
                       }}
                       placeholder="Ünvan təyin edilməyib"
-                      className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-[14px] text-white outline-none font-mono"
+                      className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#252930] border border-[#31363F] focus:border-[#E8EAED] text-[14px] text-white outline-none font-mono"
                     />
                   </div>
                 ))}
@@ -269,7 +269,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onChange={(e) =>
                     onUpdateSettings({ defaultAspectRatio: e.target.value as AspectRatioMode })
                   }
-                  className="px-3 py-1.5 rounded-[5px] bg-[#171717] border border-[#292929] text-[14px] text-white outline-none"
+                  className="px-3 py-1.5 rounded-[5px] bg-[#252930] border border-[#31363F] text-[14px] text-white outline-none"
                 >
                   <option value="fit">Avto (Fit)</option>
                   <option value="fill">Doldur</option>
@@ -284,7 +284,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onChange={(e) =>
                     onUpdateSettings({ fontScale: e.target.value as 'normal' | 'large' })
                   }
-                  className="px-3 py-1.5 rounded-[5px] bg-[#171717] border border-[#292929] text-[14px] text-white outline-none"
+                  className="px-3 py-1.5 rounded-[5px] bg-[#252930] border border-[#31363F] text-[14px] text-white outline-none"
                 >
                   <option value="normal">Normal</option>
                   <option value="large">Böyük (TV)</option>
@@ -302,7 +302,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   value={epgDraft}
                   onChange={(e) => setEpgDraft(e.target.value)}
                   placeholder="https://example.com/epg.xml"
-                  className="flex-1 px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-[14px] text-white outline-none font-mono"
+                  className="flex-1 px-3.5 py-2.5 rounded-[5px] bg-[#252930] border border-[#31363F] focus:border-[#E8EAED] text-[14px] text-white outline-none font-mono"
                 />
                 <button
                   type="button"
@@ -310,12 +310,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     onUpdateSettings({ epgUrl: epgDraft.trim() });
                     onRefreshEpg(epgDraft.trim());
                   }}
-                  className="px-5 py-2.5 rounded-[5px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[14px] font-semibold"
+                  className="px-5 py-2.5 rounded-[5px] bg-[#E8EAED] hover:bg-[#2D323B] text-white text-[14px] font-semibold"
                 >
                   Yüklə
                 </button>
               </div>
-              <p className="text-[12.5px] text-[#A8A8A8]">
+              <p className="text-[12.5px] text-[#9AA0A6]">
                 Son yeniləmə: {settings.epgLastUpdated || 'Yüklənməyib'}
               </p>
             </div>
@@ -332,10 +332,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <button
                 type="button"
                 onClick={onExportBackup}
-                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#171717] text-left"
+                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#252930] text-left"
               >
                 <span className="text-[17px] font-medium text-white">Backup ixrac et</span>
-                <ChevronRight className="w-5 h-5 text-[#A8A8A8]" />
+                <ChevronRight className="w-5 h-5 text-[#9AA0A6]" />
               </button>
               <button
                 type="button"
@@ -351,8 +351,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {activeTab === 'about' && (
             <div className="p-6 space-y-2.5 text-[14.5px]">
               <div className="text-[19px] font-semibold text-white">AuraPlay IPTV</div>
-              <p className="text-[#A8A8A8]">
-                Android TV (Taube Android TV, Android 15) üçün qara fonlu (#050505) və mavi fokuslu (#0878F9) IPTV interfeysi.
+              <p className="text-[#9AA0A6]">
+                Android TV (Taube Android TV, Android 15) üçün qara fonlu (#121417) və mavi fokuslu (#E8EAED) IPTV interfeysi.
               </p>
             </div>
           )}
@@ -361,16 +361,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {confirmClear && (
         <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-[420px] bg-[#111111] border border-[#292929] rounded-[8px] p-6">
+          <div className="w-full max-w-[420px] bg-[#1A1D21] border border-[#31363F] rounded-[8px] p-6">
             <h3 className="text-[18px] font-semibold text-white">Bütün məlumatları silmək?</h3>
-            <p className="text-[13.5px] text-[#A8A8A8] mt-2">
+            <p className="text-[13.5px] text-[#9AA0A6] mt-2">
               Yerli yaddaşdakı playlistlər və parametrlər ilkin vəziyyətə qaytarılacaq.
             </p>
             <div className="mt-5 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setConfirmClear(false)}
-                className="px-4 py-2 rounded-[5px] hover:bg-[#171717] text-[#E5E5E5] text-[14px]"
+                className="px-4 py-2 rounded-[5px] hover:bg-[#252930] text-[#E5E5E5] text-[14px]"
               >
                 Ləğv et
               </button>
