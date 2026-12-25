@@ -14,7 +14,7 @@ export const DEFAULT_PLAYLISTS: Playlist[] = [
     id: DEFAULT_PLAYLIST_ID,
     name: 'Başlanğıc Paket (Azərbaycan · Türkiyə · Rusiya)',
     type: 'builtin',
-    sourceUrl: 'https://iptv-org.github.io/iptv/countries/az.m3u',
+    // This built-in pack is refreshed from the AZ, TR and RU country playlists together.
     enabled: true,
     channelCount: 22,
     lastUpdated: new Date().toISOString(),
