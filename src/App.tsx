@@ -30,6 +30,67 @@ interface ToastMessage {
   tone: 'info' | 'error';
 }
 
+function moveFocusWithDpad(action: RemoteAction): boolean {
+  if (action !== 'UP' && action !== 'DOWN' && action !== 'LEFT' && action !== 'RIGHT') {
+    return false;
+  }
+
+  const active = document.activeElement instanceof HTMLElement
+    ? document.activeElement
+    : null;
+
+  // Keep normal text editing and native select behaviour.
+  if (active?.tagName === 'SELECT' || active?.tagName === 'TEXTAREA') return false;
+  if (active?.tagName === 'INPUT' && (action === 'LEFT' || action === 'RIGHT')) {
+    return false;
+  }
+
+  const selector =
+    'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
+  const candidates = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(
+    (element) =>
+      element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility !== 'hidden' &&
+      !element.closest('[inert]')
+  );
+
+  if (!candidates.length) return false;
+  if (!active || !candidates.includes(active)) {
+    candidates[0].focus();
+    candidates[0].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return true;
+  }
+
+  const from = active.getBoundingClientRect();
+  const fromX = from.left + from.width / 2;
+  const fromY = from.top + from.height / 2;
+  let best: HTMLElement | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+
+  for (const candidate of candidates) {
+    if (candidate === active) continue;
+    const rect = candidate.getBoundingClientRect();
+    const dx = rect.left + rect.width / 2 - fromX;
+    const dy = rect.top + rect.height / 2 - fromY;
+    const primary =
+      action === 'RIGHT' ? dx :
+      action === 'LEFT' ? -dx :
+      action === 'DOWN' ? dy : -dy;
+    if (primary <= 3) continue;
+    const secondary = action === 'LEFT' || action === 'RIGHT' ? Math.abs(dy) : Math.abs(dx);
+    const score = primary + secondary * 2.2;
+    if (score < bestScore) {
+      best = candidate;
+      bestScore = score;
+    }
+  }
+
+  if (!best) return false;
+  best.focus();
+  best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return true;
+}
+
 export default function App() {
   const [state, setState] = useState<StoredAppState>(() => loadStoredState());
   const [screen, setScreen] = useState<ScreenId>(() => loadStoredState().settings.startupScreen || 'home');
@@ -168,6 +229,18 @@ export default function App() {
     const handleKeyDown = (e: KeyboardEvent) => {
       const action = normalizeRemoteKey(e);
       if (!action) return;
+
+      // Move focus between visible controls with the TV remote. In text fields,
+      // UP/DOWN exits the field into the channel rows; LEFT/RIGHT still edits text.
+      if (
+        (action === 'UP' || action === 'DOWN' || action === 'LEFT' || action === 'RIGHT') &&
+        !(isTypingTarget(e.target) && (action === 'LEFT' || action === 'RIGHT'))
+      ) {
+        if (moveFocusWithDpad(action)) {
+          e.preventDefault();
+          return;
+        }
+      }
 
       // Let users type normally in inputs, selects, and textareas
       if (isTypingTarget(e.target) && action !== 'BACK') {
