@@ -56,12 +56,24 @@ export default function App() {
   const [history, setHistory] = useState<ScreenId[]>([]);
   const [activeCategory, setActiveCategory] = useState<CategoryId>('all');
 
-  const [playlists, setPlaylists] = useState<Playlist[]>(() =>
-    storage.getPlaylists(SAMPLE_PLAYLISTS)
-  );
-  const [allChannels, setAllChannels] = useState<Channel[]>(() =>
-    storage.getChannels(SAMPLE_CHANNELS)
-  );
+  const [playlists, setPlaylists] = useState<Playlist[]>(() => {
+    const saved = storage.getPlaylists([]);
+    if (saved.length === 0) return SAMPLE_PLAYLISTS;
+    // Replace the previous empty demo playlist with the bundled Azerbaijan pack.
+    if (saved.some((item) => item.isSample)) {
+      return [...saved.filter((item) => !item.isSample), ...SAMPLE_PLAYLISTS];
+    }
+    return saved;
+  });
+  const [allChannels, setAllChannels] = useState<Channel[]>(() => {
+    const saved = storage.getChannels([]);
+    if (saved.length === 0) return SAMPLE_CHANNELS;
+    const hasOldDemo = saved.some((item) => item.playlistId === 'sample_az_tr_ru');
+    if (hasOldDemo) {
+      return [...saved.filter((item) => item.playlistId !== 'sample_az_tr_ru' && item.playlistId !== 'sample_az'), ...SAMPLE_CHANNELS];
+    }
+    return saved;
+  });
   const [xtreamAccounts, setXtreamAccounts] = useState<XtreamAccount[]>(() =>
     storage.getXtream([])
   );
@@ -81,9 +93,10 @@ export default function App() {
     storage.getSettings(DEFAULT_SETTINGS)
   );
 
-  const [selectedChannelId, setSelectedChannelId] = useState<string | null>(
-    () => storage.getChannels(SAMPLE_CHANNELS)[0]?.id || null
-  );
+  const [selectedChannelId, setSelectedChannelId] = useState<string | null>(() => {
+    const saved = storage.getChannels([]);
+    return saved.find((item) => item.playlistId !== 'sample_az_tr_ru')?.id || SAMPLE_CHANNELS[0]?.id || null;
+  });
   const [initialVodItem, setInitialVodItem] = useState<VodItem | null>(null);
   const [clockText, setClockText] = useState<string>(getClockString);
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
