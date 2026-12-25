@@ -126,10 +126,10 @@ private fun IptvProHome() {
                         setRequestProperty("User-Agent", "IPTVPro/1.0 AndroidTV")
                     }.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
                 }
-                val tagged = body.lineSequence().joinToString("\\n") { line ->
+                val tagged = body.lineSequence().joinToString("\n") { line ->
                     if (line.trimStart().startsWith("#EXTINF", true) &&
                         !line.contains("group-title=", true)
-                    ) line.replaceFirst("#EXTINF:", "#EXTINF:-1 group-title=\\\"Azərbaycan\\\" ")
+                    ) line.replaceFirst("#EXTINF:", "#EXTINF:-1 group-title=\"Azərbaycan\" ")
                     else line
                 }
                 val parsed = M3uParser.parse(tagged)
