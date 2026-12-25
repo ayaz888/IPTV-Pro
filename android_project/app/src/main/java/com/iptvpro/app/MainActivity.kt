@@ -207,7 +207,7 @@ private fun IptvProHome() {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
                                 Text("Hələ playlist əlavə edilməyib", color = Color.White, fontSize = 23.sp)
                                 Text("M3U linki və ya faylı əlavə edərək başlayın.", color = Muted, fontSize = 16.sp)
-                                FocusAction("＋ Playlist əlavə et", onClick = { selectedSection = 9; addStep = 0 })
+                                FocusAction("＋ Playlist əlavə et", onClick = { selectedSection = 10; addStep = 0 })
                             }
                         }
                     } else {
