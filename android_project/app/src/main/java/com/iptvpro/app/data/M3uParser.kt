@@ -46,7 +46,7 @@ object M3uParser {
     }
 
     private fun attribute(source: String, key: String): String? {
-        val regex = Regex("""(?:^|\\s)${Regex.escape(key)}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s,]*))""", RegexOption.IGNORE_CASE)
+        val regex = Regex("""(?:^|\s)${Regex.escape(key)}\s*=\s*("([^"]*)"|'([^']*)'|([^\s,]*))""", RegexOption.IGNORE_CASE)
         val match = regex.find(source) ?: return null
         return (match.groups[2]?.value ?: match.groups[3]?.value ?: match.groups[4]?.value)
             ?.takeIf { it.isNotBlank() }
