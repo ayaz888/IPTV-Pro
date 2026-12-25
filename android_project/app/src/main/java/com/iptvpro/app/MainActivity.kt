@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +46,7 @@ private fun IptvProHome() {
                     Modifier.fillMaxWidth()
                         .background(if (active) FocusBlue else Color.Transparent)
                         .clickable { selected = index }
+                        .onFocusChanged { if (it.isFocused) selected = index }
                         .focusable()
                         .padding(horizontal = 14.dp, vertical = 13.dp),
                     contentAlignment = Alignment.CenterStart
