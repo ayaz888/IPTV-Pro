@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
+  CalendarDays,
   Info,
+  List,
   Maximize,
   MoreHorizontal,
   Pause,
@@ -108,10 +110,10 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
         e.preventDefault();
         if (openMenu !== 'none') setOpenMenu('none');
         else onBack();
-      } else if (e.key === 'PageUp' || e.key === 'ArrowUp') {
+      } else if (openMenu === 'none' && (e.key === 'PageUp' || e.key === 'ArrowUp')) {
         e.preventDefault();
         goRelative(-1);
-      } else if (e.key === 'PageDown' || e.key === 'ArrowDown') {
+      } else if (openMenu === 'none' && (e.key === 'PageDown' || e.key === 'ArrowDown')) {
         e.preventDefault();
         goRelative(1);
       } else if (e.key === ' ') {
@@ -290,6 +292,20 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => onNavigate('epg')}
+                className="w-full text-left px-3 py-2 rounded hover:bg-[#252930]"
+              >
+                TV Guide / EPG
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('channels')}
+                className="w-full text-left px-3 py-2 rounded hover:bg-[#252930]"
+              >
+                Kanal siyahısı
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigate('timeshift')}
                 className="w-full text-left px-3 py-2 rounded hover:bg-[#252930]"
               >
@@ -424,6 +440,28 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
               aria-label="Ekran nisbəti"
             >
               <Maximize className="w-8 h-8" />
+            </button>
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={() => onNavigate('epg')}
+              className="inline-flex items-center gap-2 rounded-[5px] px-2.5 py-2 text-white hover:bg-[#252930] focus-visible:bg-[#E8EAED] focus-visible:text-[#121417]"
+              aria-label="TV Guide / EPG"
+              title="TV Guide / EPG"
+            >
+              <CalendarDays className="w-7 h-7" />
+              <span className="text-[13px] font-medium">TV Guide</span>
+            </button>
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={() => onNavigate('channels')}
+              className="inline-flex items-center gap-2 rounded-[5px] px-2.5 py-2 text-white hover:bg-[#252930] focus-visible:bg-[#E8EAED] focus-visible:text-[#121417]"
+              aria-label="Kanal siyahısı"
+              title="Kanal siyahısı"
+            >
+              <List className="w-7 h-7" />
+              <span className="text-[13px] font-medium">Kanallar</span>
             </button>
             <button
               type="button"
