@@ -4,6 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   DEFAULT_SETTINGS,
   INITIAL_RECORDINGS,
@@ -188,6 +190,27 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [screen, goBack, menuOpen]);
+
+  // Android TV hardware Back button integration.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    let removeListener: (() => void) | undefined;
+    CapacitorApp.addListener('backButton', () => {
+      if (menuOpen) {
+        setMenuOpen(false);
+      } else if (screen !== 'home') {
+        goBack();
+      }
+    }).then((handle) => {
+      if (active) removeListener = () => { void handle.remove(); };
+      else void handle.remove();
+    });
+    return () => {
+      active = false;
+      removeListener?.();
+    };
+  }, [screen, menuOpen, goBack]);
 
   const recordRecent = useCallback((channelId: string) => {
     setRecentChannelIds((prev) => [channelId, ...prev.filter((id) => id !== channelId)].slice(0, 12));
@@ -486,7 +509,7 @@ export default function App() {
   const fontClass = settings.fontScale === 'large' ? 'text-[106%]' : '';
 
   return (
-    <div className={`h-screen w-screen overflow-hidden bg-[#050505] text-white ${fontClass}`}>
+    <div className={`h-screen w-screen overflow-hidden bg-[#121417] text-white ${fontClass}`}>
       {screen === 'home' && (
         <HomeScreen
           activeCategory={activeCategory}
@@ -665,7 +688,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[6px] bg-[#171717] border border-[#0878F9] text-[13.5px] text-white shadow-xl"
+          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[6px] bg-[#252930] border border-[#E8EAED] text-[13.5px] text-white shadow-xl"
         >
           {toast}
         </div>
