@@ -56,10 +56,10 @@ export default function App() {
 
   const [playlists, setPlaylists] = useState<Playlist[]>(() => {
     const stored = storage.getPlaylists(SAMPLE_PLAYLISTS);
-    // Migrate existing installs by adding maintained Russian and Turkish playlists once.
+    // Migrate existing installs by adding maintained Azerbaijani, Russian and Turkish playlists once.
     const missing = SAMPLE_PLAYLISTS.filter(
       (candidate) =>
-        ['iptv_org_ru', 'turkiye_daily_free'].includes(candidate.id) &&
+        ['iptv_org_az', 'iptv_org_ru', 'turkiye_daily_free'].includes(candidate.id) &&
         !stored.some((playlist) => playlist.id === candidate.id)
     );
     return missing.length ? [...stored, ...missing] : stored;
@@ -354,11 +354,11 @@ export default function App() {
     [playlists, xtreamAccounts, showToast]
   );
 
-  // Refresh maintained Russian and Turkish public playlists at startup and every 24 hours.
+  // Refresh maintained Azerbaijani, Russian and Turkish public playlists at startup and every 24 hours.
   // A failed refresh leaves the previously loaded channel list intact.
   useEffect(() => {
     if (!settings.autoRefreshEnabled) return;
-    const maintainedIds = ['iptv_org_ru', 'turkiye_daily_free'];
+    const maintainedIds = ['iptv_org_az', 'iptv_org_ru', 'turkiye_daily_free'];
     const maintainedPlaylists = playlists.filter(
       (playlist) => maintainedIds.includes(playlist.id) && playlist.enabled && playlist.type === 'm3u_url'
     );
