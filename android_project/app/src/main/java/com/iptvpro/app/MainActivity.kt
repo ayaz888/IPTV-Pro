@@ -30,6 +30,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.media3.common.util.UnstableApi
 import com.iptvpro.app.data.M3uParser
+import com.iptvpro.app.data.EpgProgram
+import com.iptvpro.app.data.XmlTvParser
 import com.iptvpro.app.data.TvChannel
 import com.iptvpro.app.player.NativePlayer
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +74,10 @@ private fun IptvProHome() {
     var pendingPlaylist by remember { mutableStateOf<String?>(null) }
     var sourceMode by remember { mutableStateOf("URL") }
     var savedPlaylistNames by remember { mutableStateOf(emptyList<String>()) }
+    var epgUrl by remember { mutableStateOf(prefs.getString("epg_url", "") ?: "") }
+    var epgPrograms by remember { mutableStateOf(emptyList<EpgProgram>()) }
+    var epgLoading by remember { mutableStateOf(false) }
+    var epgStatus by remember { mutableStateOf("XMLTV ünvanı əlavə edilməyib") }
 
     val prefs = remember { context.getSharedPreferences("iptv_pro", android.content.Context.MODE_PRIVATE) }
 
@@ -329,11 +335,77 @@ private fun IptvProHome() {
                         }
                     }
                 }
-                8 -> Placeholder("TV Bələdçisi / EPG\nXMLTV ünvanı Parametrlər bölməsində əlavə edildikdən sonra proqram cədvəli burada görünəcək.")
+                8 -> {
+                    val channel = selectedChannel
+                    val now = System.currentTimeMillis()
+                    val channelPrograms = epgPrograms.filter { program ->
+                        (channel?.tvgId?.equals(program.channelId, true) == true ||
+                            channel?.tvgName?.equals(program.channelId, true) == true) &&
+                            program.endMillis > now
+                    }
+                    Column(Modifier.fillMaxSize().background(PanelBlack, RoundedCornerShape(12.dp)).padding(18.dp)) {
+                        Text("TV Bələdçisi", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Text(if (channel == null) "Əvvəlcə kanal seçin." else "Kanal: ${channel.name}", color = Muted, fontSize = 14.sp)
+                        Spacer(Modifier.height(12.dp))
+                        if (channelPrograms.isEmpty()) {
+                            Text(if (epgPrograms.isEmpty()) "EPG məlumatı yoxdur. Parametrlər bölməsində XMLTV linkini əlavə edib yükləyin." else "Bu kanal üçün uyğun EPG proqramı tapılmadı. M3U tvg-id və XMLTV channel ID eyni olmalıdır.", color = Muted, fontSize = 14.sp)
+                        } else {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(channelPrograms) { program ->
+                                    Column(Modifier.fillMaxWidth().background(Color(0xFF1C2938), RoundedCornerShape(8.dp)).padding(12.dp)) {
+                                        val timeFormat = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
+                                        Text("${timeFormat.format(java.util.Date(program.startMillis))} – ${timeFormat.format(java.util.Date(program.endMillis))}", color = FocusBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(program.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                        if (program.description.isNotBlank()) Text(program.description, color = Muted, fontSize = 12.sp, maxLines = 3)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 10 -> Placeholder("Xtream Codes\nServer URL, istifadəçi adı və şifrə ilə giriş modulu növbəti inteqrasiya mərhələsində aktiv ediləcək.")
                 11 -> Placeholder("Yazılar\nYalnız yayım və cihaz real qeydiyyatı dəstəklədikdə yazı yaratmaq mümkün olacaq.")
                 12 -> Placeholder("Multiview\nBir neçə yayımın eyni vaxtda göstərilməsi cihazın dekoder imkanları yoxlanıldıqdan sonra aktiv ediləcək.")
-                else -> Placeholder("Parametrlər\nPlaylistlər, EPG/XMLTV, avtomatik yeniləmə, görüntü və yaddaş parametrləri.")
+                13 -> {
+                    Column(Modifier.fillMaxWidth().background(PanelBlack, RoundedCornerShape(14.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Parametrlər", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("EPG / XMLTV", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("XMLTV proqram cədvəli ünvanı", color = Muted, fontSize = 13.sp)
+                        TextFieldLine(epgUrl, { epgUrl = it }, "https://example.com/epg.xml")
+                        FocusAction(if (epgLoading) "EPG yüklənir..." else "EPG-ni yüklə", enabled = !epgLoading) {
+                            val target = epgUrl.trim()
+                            if (!target.startsWith("https://") && !target.startsWith("http://")) {
+                                epgStatus = "Düzgün http/https XMLTV ünvanı daxil edin"
+                            } else {
+                                scope.launch {
+                                    epgLoading = true
+                                    epgStatus = "XMLTV faylı yüklənir..."
+                                    try {
+                                        val xml = withContext(Dispatchers.IO) {
+                                            URL(target).openConnection().apply {
+                                                connectTimeout = 15000
+                                                readTimeout = 30000
+                                                setRequestProperty("User-Agent", "IPTVPro/1.0 AndroidTV")
+                                            }.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                        }
+                                        val parsed = withContext(Dispatchers.Default) { XmlTvParser.parse(xml) }
+                                        epgPrograms = parsed
+                                        prefs.edit().putString("epg_url", target).apply()
+                                        epgStatus = if (parsed.isEmpty()) "XMLTV oxundu, amma proqram tapılmadı" else "${parsed.size} proqram yükləndi"
+                                    } catch (e: Exception) {
+                                        epgStatus = "EPG xətası: ${e.localizedMessage ?: "linki yoxlayın"}"
+                                    } finally { epgLoading = false }
+                                }
+                            }
+                        }
+                        Text(epgStatus, color = Muted, fontSize = 12.sp)
+                        FocusAction("TV Bələdçisinə keç", onClick = { selectedSection = 8 })
+                        DividerDark.let { Spacer(Modifier.fillMaxWidth().height(1.dp).background(it)) }
+                        Text("Görünüş: tünd navy fon • mavi seçim • Android TV pultu üçün fokus", color = Muted, fontSize = 12.sp)
+                    }
+                }
+                else -> Placeholder("Bu modul növbəti mərhələdə aktivləşdiriləcək.")
             }
             Spacer(Modifier.height(6.dp))
             Text("Pult: ox düymələri ilə hərəkət • OK: seç • BACK: geri", color = Muted, fontSize = 11.sp)
