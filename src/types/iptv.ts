@@ -52,6 +52,8 @@ export interface Playlist {
   lastError: string | null;
   defaultGroup?: string;
   isDefault?: boolean;
+  /** Version of the built-in multi-source channel pack already applied. */
+  sourceVersion?: number;
 }
 
 export interface EpgChannel {
