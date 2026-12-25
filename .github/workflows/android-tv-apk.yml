@@ -67,7 +67,7 @@ jobs:
           if 'android:usesCleartextTraffic=' not in s:
               s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
           if 'android.intent.category.LEANBACK_LAUNCHER' not in s:
-              pattern = r'(<intent-filter>\\s*<action android:name="android.intent.action.MAIN" />\\s*<category android:name="android.intent.category.LAUNCHER" />)'
+              pattern = r'(<intent-filter>\s*<action android:name="android.intent.action.MAIN" />\s*<category android:name="android.intent.category.LAUNCHER" />)'
               s = re.sub(pattern, lambda m: m.group(1) + nl + '                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />', s, count=1)
           p.write_text(s, encoding="utf-8")
           print("Android TV manifest configured.")
