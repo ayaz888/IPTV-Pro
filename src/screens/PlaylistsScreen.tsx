@@ -27,10 +27,10 @@ interface PlaylistsScreenProps {
 
 /**
  * Image 06 exact layout:
- * - Pure #050505 black canvas (no bulky extra top header bar)
- * - Left wide #111111 panel titled "Playlistlər" with compact rows (selected = solid #0878F9)
+ * - Pure #121417 black canvas (no bulky extra top header bar)
+ * - Left wide #1A1D21 panel titled "Playlistlər" with compact rows (selected = solid #E8EAED)
  * - Green "+ Playlist əlavə et" directly below left panel
- * - Right compact vertical #111111 panel: Yenilə, Adını dəyiş, Sil, Backup et, Restore et
+ * - Right compact vertical #1A1D21 panel: Yenilə, Adını dəyiş, Sil, Backup et, Restore et
  */
 export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
   playlists,
@@ -78,7 +78,7 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
   };
 
   return (
-    <div className="h-full w-full bg-[#050505] text-white flex flex-col justify-center px-8 lg:px-14 py-8 overflow-y-auto">
+    <div className="h-full w-full bg-[#121417] text-white flex flex-col justify-center px-8 lg:px-14 py-8 overflow-y-auto">
       <input
         ref={restoreInputRef}
         type="file"
@@ -95,7 +95,7 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
             type="button"
             data-tv-focusable="true"
             onClick={onOpenMenu}
-            className="p-2 rounded-[5px] text-[#A8A8A8] hover:text-white hover:bg-[#171717]"
+            className="p-2 rounded-[5px] text-[#9AA0A6] hover:text-white hover:bg-[#252930]"
             aria-label="Bütün ekranlar"
             title="Bütün ekranlar (M)"
           >
@@ -106,9 +106,9 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
         <div className="flex flex-col lg:flex-row gap-8 items-start">
           {/* Left wide list container matching Image 06 */}
           <div className="flex-1 w-full">
-            <div className="bg-[#0e0e0e] border border-[#292929] rounded-[10px] overflow-hidden">
+            <div className="bg-[#0e0e0e] border border-[#31363F] rounded-[10px] overflow-hidden">
               {playlists.length === 0 ? (
-                <div className="px-6 py-12 text-center text-[#A8A8A8] text-[17px]">
+                <div className="px-6 py-12 text-center text-[#9AA0A6] text-[17px]">
                   Heç bir playlist əlavə edilməyib.
                 </div>
               ) : (
@@ -120,7 +120,7 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
                       onClick={() => setSelectedId(pl.id)}
                       onDoubleClick={() => onTogglePlaylist(pl.id)}
                       className={`flex items-center justify-between gap-4 px-6 h-[72px] border-b border-[#222] last:border-b-0 cursor-pointer transition-colors ${
-                        isSelected ? 'bg-[#0878F9] text-white' : 'hover:bg-[#171717] text-white'
+                        isSelected ? 'bg-[#E8EAED] text-[#121417]' : 'hover:bg-[#252930] text-white'
                       }`}
                     >
                       <div className="flex items-center gap-4 min-w-0">
@@ -165,11 +165,11 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
               <span>Playlist əlavə et</span>
             </button>
 
-            {feedback && <p className="mt-3 text-[14px] text-[#A8A8A8]">{feedback}</p>}
+            {feedback && <p className="mt-3 text-[14px] text-[#9AA0A6]">{feedback}</p>}
           </div>
 
           {/* Right vertical action box matching Image 06 */}
-          <aside className="w-full lg:w-[320px] bg-[#0e0e0e] border border-[#292929] rounded-[10px] p-3 shrink-0 space-y-1.5">
+          <aside className="w-full lg:w-[320px] bg-[#0e0e0e] border border-[#31363F] rounded-[10px] p-3 shrink-0 space-y-1.5">
             <button
               type="button"
               data-tv-focusable="true"
@@ -178,7 +178,7 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
                 if (!selected) return;
                 await onRefreshPlaylist(selected.id);
               }}
-              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#0878F9] disabled:opacity-40 transition-colors"
+              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#E8EAED] disabled:opacity-40 transition-colors"
             >
               <RefreshCw
                 className={`w-6 h-6 shrink-0 ${refreshingId === selected?.id ? 'animate-spin' : ''}`}
@@ -195,7 +195,7 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
                 setRenameValue(selected.name);
                 setRenameOpen(true);
               }}
-              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#0878F9] disabled:opacity-40 transition-colors"
+              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#E8EAED] disabled:opacity-40 transition-colors"
             >
               <Pencil className="w-6 h-6 shrink-0" />
               <span>Adını dəyiş</span>
@@ -219,7 +219,7 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
                 onExportBackup();
                 setFeedback('Backup faylı yükləndi.');
               }}
-              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#0878F9] transition-colors"
+              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#E8EAED] transition-colors"
             >
               <Download className="w-6 h-6 shrink-0" />
               <span>Backup et</span>
@@ -229,7 +229,7 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => restoreInputRef.current?.click()}
-              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#0878F9] transition-colors"
+              className="w-full flex items-center gap-4 px-5 h-[60px] rounded-[6px] text-[20px] font-medium text-white hover:bg-[#E8EAED] transition-colors"
             >
               <ArchiveRestore className="w-6 h-6 shrink-0" />
               <span>Restore et</span>
@@ -240,27 +240,27 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
 
       {renameOpen && selected && (
         <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-[420px] bg-[#111111] border border-[#292929] rounded-[8px] p-6">
+          <div className="w-full max-w-[420px] bg-[#1A1D21] border border-[#31363F] rounded-[8px] p-6">
             <h3 className="text-[18px] font-semibold text-white mb-4">Adını dəyiş</h3>
             <input
               autoFocus
               type="text"
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-white outline-none"
+              className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#252930] border border-[#31363F] focus:border-[#E8EAED] text-white outline-none"
             />
             <div className="mt-5 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setRenameOpen(false)}
-                className="px-4 py-2 rounded-[5px] hover:bg-[#171717] text-[#E5E5E5] text-[14px]"
+                className="px-4 py-2 rounded-[5px] hover:bg-[#252930] text-[#E5E5E5] text-[14px]"
               >
                 Ləğv et
               </button>
               <button
                 type="button"
                 onClick={handleRenameConfirm}
-                className="px-5 py-2 rounded-[5px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[14px] font-semibold"
+                className="px-5 py-2 rounded-[5px] bg-[#E8EAED] hover:bg-[#2D323B] text-white text-[14px] font-semibold"
               >
                 Yadda saxla
               </button>
@@ -271,16 +271,16 @@ export const PlaylistsScreen: React.FC<PlaylistsScreenProps> = ({
 
       {confirmDeleteOpen && selected && (
         <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-[420px] bg-[#111111] border border-[#292929] rounded-[8px] p-6">
+          <div className="w-full max-w-[420px] bg-[#1A1D21] border border-[#31363F] rounded-[8px] p-6">
             <h3 className="text-[18px] font-semibold text-white">Playlisti silmək?</h3>
-            <p className="text-[13.5px] text-[#A8A8A8] mt-2">
+            <p className="text-[13.5px] text-[#9AA0A6] mt-2">
               <strong className="text-white">{selected.name}</strong> ({selected.channelCount} kanal) silinəcək.
             </p>
             <div className="mt-5 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteOpen(false)}
-                className="px-4 py-2 rounded-[5px] hover:bg-[#171717] text-[#E5E5E5] text-[14px]"
+                className="px-4 py-2 rounded-[5px] hover:bg-[#252930] text-[#E5E5E5] text-[14px]"
               >
                 Ləğv et
               </button>
