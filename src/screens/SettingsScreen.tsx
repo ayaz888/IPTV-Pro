@@ -222,7 +222,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <ChevronRight className="w-5 h-5 text-[#A8A8A8]" />
               </button>
               <div className="p-6 space-y-3">
-                <h3 className="text-[15px] font-semibold text-white">Film mənbələri</h3>
+                <h3 className="text-[15px] font-semibold text-white">Film və serial kataloqu</h3>
+                <p className="text-[12.5px] text-[#A8A8A8]">Türk və rus afişalarını, adları və təsvirləri avtomatik almaq üçün TMDB API açarını daxil edin. Video faylları bu xidmətdən gəlmir.</p>
+                <label className="block text-[12.5px] text-[#A8A8A8]">TMDB API açarı</label>
+                <input
+                  type="password"
+                  value={settings.tmdbApiKey || ''}
+                  onChange={(e) => onUpdateSettings({ tmdbApiKey: e.target.value.trim() })}
+                  placeholder="TMDB API key"
+                  className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-[14px] text-white outline-none font-mono"
+                />
+                <p className="text-[12px] text-[#777]">Açarı themoviedb.org saytında pulsuz API müraciəti ilə əldə etmək olar.</p>
+                <h3 className="text-[15px] font-semibold text-white pt-3">Rəsmi türk yayımçıları</h3>
+                <div className="flex flex-wrap gap-3 text-[13px]">
+                  <a href="https://www.trt1.com.tr/" target="_blank" rel="noreferrer" className="text-[#60a5fa] underline">TRT 1</a>
+                  <a href="https://www.kanald.com.tr/" target="_blank" rel="noreferrer" className="text-[#60a5fa] underline">Kanal D</a>
+                  <a href="https://www.showtv.com.tr/" target="_blank" rel="noreferrer" className="text-[#60a5fa] underline">Show TV</a>
+                  <a href="https://www.atv.com.tr/" target="_blank" rel="noreferrer" className="text-[#60a5fa] underline">ATV</a>
+                </div>
                 {settings.vodSources.map((src, idx) => (
                   <div key={src.id} className="space-y-1">
                     <label className="block text-[12.5px] text-[#A8A8A8]">{src.name}</label>
