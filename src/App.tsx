@@ -699,6 +699,8 @@ export default function App() {
           watchlistIds={watchlistIds}
           onToggleWatchlist={handleToggleWatchlist}
           vodSources={settings.vodSources}
+          xtreamAccounts={xtreamAccounts}
+          tmdbApiKey={settings.tmdbApiKey || ''}
           initialSelectedVod={initialVodItem}
         />
       )}
