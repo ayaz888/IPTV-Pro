@@ -360,15 +360,15 @@ export default function App() {
   // Merge several independently maintained public sources per country.
   // Source order is intentional: curated/free-to-air lists first, then broader indexes.
   const loadDefaultCountryPack = async (playlistId: string): Promise<Channel[]> => {
-    type CountrySource = { url: string; language?: string };
+    type CountrySource = { url: string; language?: string; countrySuffix?: string };
     const countries: Array<{ label: string; sources: CountrySource[] }> = [
       {
         label: 'Azərbaycan',
         sources: [
           { url: 'https://raw.githubusercontent.com/byrvr/azeri-iptv/main/playlist-all.m3u' },
           { url: 'https://iptv-org.github.io/iptv/countries/az.m3u' },
-          { url: 'https://iptv-org.github.io/iptv/languages/aze.m3u' },
-          { url: 'https://raw.githubusercontent.com/THEROCKSSS/sorted-iptv/main/playlists/languages/azerbaijani.m3u', language: 'Azerbaijani' },
+          { url: 'https://iptv-org.github.io/iptv/languages/aze.m3u', countrySuffix: 'az' },
+          { url: 'https://raw.githubusercontent.com/THEROCKSSS/sorted-iptv/main/playlists/languages/azerbaijani.m3u', language: 'Azerbaijani', countrySuffix: 'az' },
         ],
       },
       {
@@ -376,16 +376,16 @@ export default function App() {
         sources: [
           { url: 'https://iptv-org.github.io/iptv/countries/tr.m3u' },
           { url: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_turkey.m3u8' },
-          { url: 'https://iptv-org.github.io/iptv/languages/tur.m3u' },
-          { url: 'https://raw.githubusercontent.com/THEROCKSSS/sorted-iptv/main/playlists/languages/turkish.m3u', language: 'Turkish' },
+          { url: 'https://iptv-org.github.io/iptv/languages/tur.m3u', countrySuffix: 'tr' },
+          { url: 'https://raw.githubusercontent.com/THEROCKSSS/sorted-iptv/main/playlists/languages/turkish.m3u', language: 'Turkish', countrySuffix: 'tr' },
         ],
       },
       {
         label: 'Rusiya',
         sources: [
           { url: 'https://iptv-org.github.io/iptv/countries/ru.m3u' },
-          { url: 'https://iptv-org.github.io/iptv/languages/rus.m3u' },
-          { url: 'https://raw.githubusercontent.com/THEROCKSSS/sorted-iptv/main/playlists/languages/russian.m3u', language: 'Russian' },
+          { url: 'https://iptv-org.github.io/iptv/languages/rus.m3u', countrySuffix: 'ru' },
+          { url: 'https://raw.githubusercontent.com/THEROCKSSS/sorted-iptv/main/playlists/languages/russian.m3u', language: 'Russian', countrySuffix: 'ru' },
         ],
       },
     ];
@@ -398,6 +398,10 @@ export default function App() {
           return parsed.channels
             .filter((channel) => {
               if (!channel.url || /(?:youtube\.com|youtu\.be)/i.test(channel.url)) return false;
+              if (source.countrySuffix) {
+                const channelId = channel.tvgId.trim().toLocaleLowerCase().split('@')[0];
+                if (!channelId.endsWith('.' + source.countrySuffix)) return false;
+              }
               if (!source.language) return true;
               const language = channel.group.split('/').pop()?.trim().toLocaleLowerCase();
               return language === source.language.toLocaleLowerCase();
