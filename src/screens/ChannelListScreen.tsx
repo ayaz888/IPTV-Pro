@@ -127,7 +127,10 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
 
   useEffect(() => {
     const el = listRef.current?.querySelector(`[data-ch-idx="${focusedIndex}"]`);
-    if (el instanceof HTMLElement) el.scrollIntoView({ block: 'nearest' });
+    if (el instanceof HTMLElement) {
+      el.scrollIntoView({ block: 'nearest' });
+      el.focus({ preventScroll: true });
+    }
   }, [focusedIndex]);
 
   const currentProgramme = useMemo(() => {
@@ -254,6 +257,7 @@ export const ChannelListScreen: React.FC<ChannelListScreenProps> = ({
               <div
                 key={ch.id}
                 data-ch-idx={idx}
+                tabIndex={isFocused ? 0 : -1}
                 onClick={() => {
                   if (isFocused) onOpenFullscreen(ch);
                   else setFocusedIndex(idx);
