@@ -37,12 +37,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
 
-private val ScreenBlack = Color(0xFF050505)
-private val PanelBlack = Color(0xFF111318)
+private val ScreenBlack = Color(0xFF0B111B)
+private val PanelBlack = Color(0xFF151F2C)
 private val FocusWhite = Color(0xFFF7F8FA)
 private val FocusBlue = Color(0xFF0878F9)
 private val Muted = Color(0xFF9AA3B2)
-private val DividerDark = Color(0xFF292D35)
+private val DividerDark = Color(0xFF2B3A4D)
 
 class MainActivity : ComponentActivity() {
     @OptIn(UnstableApi::class)
@@ -149,7 +149,7 @@ private fun IptvProHome() {
     }
 
     if (playerExpanded) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF080D14))) {
             NativePlayer(selectedChannel?.streamUrl)
             Column(Modifier.align(Alignment.TopStart).padding(24.dp)) {
                 FocusAction("← Geri", onClick = { playerExpanded = false })
@@ -218,7 +218,7 @@ private fun IptvProHome() {
                                 }
                             }
                             Column(Modifier.weight(1.12f).fillMaxHeight()) {
-                                Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(12.dp)).border(1.dp, DividerDark, RoundedCornerShape(12.dp))) {
+                                Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF080D14), RoundedCornerShape(12.dp)).border(1.dp, DividerDark, RoundedCornerShape(12.dp))) {
                                     if (selectedChannel != null) NativePlayer(selectedChannel?.streamUrl)
                                     else Text("Kanal seçin", color = Muted, modifier = Modifier.align(Alignment.Center))
                                 }
@@ -362,7 +362,7 @@ private fun FocusChannelItem(name: String, group: String, selected: Boolean, onC
     var focused by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
-            .background(if (focused) FocusWhite else if (selected) FocusBlue.copy(alpha = 0.28f) else PanelBlack, RoundedCornerShape(8.dp))
+            .background(if (focused) FocusWhite else if (selected) FocusBlue.copy(alpha = 0.28f) else Color(0xFF1A2635), RoundedCornerShape(8.dp))
             .border(if (focused) 1.dp else 0.dp, if (focused) FocusWhite else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable { onClick() }.onFocusChanged { focused = it.isFocused }.focusable()
             .padding(horizontal = 11.dp, vertical = 10.dp),
@@ -401,7 +401,7 @@ private fun FocusAction(label: String, enabled: Boolean = true, onClick: () -> U
 
 @Composable
 private fun TextFieldLine(value: String, onValue: (String) -> Unit, hint: String) {
-    Row(Modifier.fillMaxWidth().background(Color(0xFF1A1D24), RoundedCornerShape(8.dp)).border(1.dp, DividerDark, RoundedCornerShape(8.dp)).padding(13.dp)) {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF1C2938), RoundedCornerShape(8.dp)).border(1.dp, DividerDark, RoundedCornerShape(8.dp)).padding(13.dp)) {
         Box(Modifier.fillMaxWidth()) {
             if (value.isEmpty()) Text(hint, color = Muted, fontSize = 15.sp)
             BasicTextField(value, onValue, singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = TextStyle(color = Color.White, fontSize = 15.sp))
