@@ -54,9 +54,13 @@ export default function App() {
   const [history, setHistory] = useState<ScreenId[]>([]);
   const [activeCategory, setActiveCategory] = useState<CategoryId>('all');
 
-  const [playlists, setPlaylists] = useState<Playlist[]>(() =>
-    storage.getPlaylists(SAMPLE_PLAYLISTS)
-  );
+  const [playlists, setPlaylists] = useState<Playlist[]>(() => {
+    const stored = storage.getPlaylists(SAMPLE_PLAYLISTS);
+    // Migrate existing installs by adding the maintained public Russian playlist once.
+    if (stored.some((playlist) => playlist.id === 'iptv_org_ru')) return stored;
+    const russian = SAMPLE_PLAYLISTS.find((playlist) => playlist.id === 'iptv_org_ru');
+    return russian ? [...stored, russian] : stored;
+  });
   const [allChannels, setAllChannels] = useState<Channel[]>(() =>
     storage.getChannels(SAMPLE_CHANNELS)
   );
@@ -346,6 +350,24 @@ export default function App() {
     },
     [playlists, xtreamAccounts, showToast]
   );
+
+  // Refresh the maintained Russian public playlist at startup and every 24 hours.
+  // A failed refresh leaves the previously loaded channel list intact.
+  useEffect(() => {
+    if (!settings.autoRefreshEnabled) return;
+    const russianPlaylist = playlists.find((playlist) => playlist.id === 'iptv_org_ru');
+    if (!russianPlaylist || russianPlaylist.type !== 'm3u_url') return;
+    const firstRefresh = window.setTimeout(() => {
+      void handleRefreshPlaylist(russianPlaylist.id);
+    }, 1500);
+    const dailyRefresh = window.setInterval(() => {
+      void handleRefreshPlaylist(russianPlaylist.id);
+    }, 24 * 60 * 60 * 1000);
+    return () => {
+      window.clearTimeout(firstRefresh);
+      window.clearInterval(dailyRefresh);
+    };
+  }, []);
 
   const handleRenamePlaylist = useCallback((id: string, newName: string) => {
     setPlaylists((prev) => prev.map((p) => (p.id === id ? { ...p, name: newName } : p)));
