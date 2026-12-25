@@ -1,0 +1,42 @@
+AURAPLAY IPTV — ANDROID TV UI IMPLEMENTATION PROMPT
+
+Use the 12 numbered PNG reference images in this folder as the visual design direction. They are numbered 01–12 and correspond to:
+01 Home screen; 02 TV Guide / EPG; 03 Channel list + mini player; 04 Full-screen player; 05 Add playlist; 06 Playlist management; 07 Xtream Codes; 08 Recordings; 09 Timeshift; 10 Multiview; 11 Movies and series; 12 Settings.
+
+DESIGN RULES
+- Reproduce the same overall visual language shown in the references: deep black background, dark charcoal panels, restrained bright-blue selection/focus accent, white text, compact spacing, clear channel rows, and high-contrast readable typography.
+- Keep the layout consistent across all screens: left navigation/sidebar, content area to the right, clear selected/focused states, aligned rows and predictable spacing.
+- Do not change the black background to blue, purple, gradients, or a bright theme. Blue is an accent for selection and focus only.
+- Use original AuraPlay IPTV branding and logo. Do not use TiviMate names, logos, icons, proprietary artwork, or copy protected assets. The references communicate layout and usability, not permission to copy branding.
+- Target Android TV / Taube Android TV running Android 15. Every screen must be usable with a D-pad remote; focus must be visible, focus order logical, Back must work, and no essential action may require a mouse or touch.
+- Keep text and controls comfortably readable from a couch. Avoid tiny buttons and excessive animations.
+
+FUNCTIONS / SCREENS
+01 Home: sidebar categories (Bütün kanallar, Kino, Xəbərlər, İdman, Musiqi, Cizgi filmləri, Əyləncə, Digər kanallar), featured content and recently watched.
+02 EPG: channel logos/numbers, program timeline, current and next program, date navigation, program details.
+03 Channel list + mini player: fast channel list, category filter, channel number/name, mini live preview; show preview after focus remains on a channel for about 0.6 seconds; OK opens full screen.
+04 Full-screen player: clean OSD with channel name, current/next program, timeline where available, audio/subtitle selection, aspect ratio, decoder and playback controls. CH+/CH- changes channel; Back returns to the previous screen; long OK toggles favorite where supported.
+05 Add playlist: simple guided flow for M3U URL, local M3U file, Xtream Codes, and optional QR import. Support paste from clipboard and clear validation/error messages.
+06 Playlist management: multiple playlists, add/edit/rename/delete, enable/disable, refresh, auto-refresh interval, last updated time, channel count, backup/restore. Never overwrite or delete a playlist without confirmation.
+07 Xtream Codes: server URL, username, password; validate and load live TV, VOD and series categories where the provider supports them. Store credentials securely.
+08 Recordings: schedule, list, play, delete recordings. Implement only where the stream, storage permissions, and device capabilities allow it; clearly report failures and storage limits.
+09 Timeshift: pause/rewind live TV only when the stream and player pipeline support it; do not pretend it works for unsupported streams. Explain unavailable state clearly.
+10 Multiview: two or more simultaneous streams where device decoder/network capacity allows; allow audio focus selection and layout changes; gracefully warn/fallback if hardware limits are reached.
+11 Movies and series: posters, categories, search, details, watchlist, resume playback, audio/subtitle options; include the user-configured website sources only through lawful, user-provided URLs and do not scrape or bypass access controls.
+12 Settings: player, appearance, playlist, EPG, refresh, playback, storage, and about settings. No PIN or parental-control feature is required.
+
+ENGINEERING REQUIREMENTS
+- IMPORTANT: Inspect the existing project first. Preserve its current package name, Gradle/AGP/Kotlin versions, architecture, working features, and existing files wherever possible. Do not recreate the project from scratch and do not delete functioning code.
+- Before editing, summarize the existing architecture and propose a small implementation plan. Then implement incrementally.
+- Use the project's existing Jetpack Compose for TV / Media3 / Room stack if already present. Avoid introducing incompatible dependency versions or changing compileSdk/AGP without a demonstrated need.
+- Keep playlist parsing, EPG parsing, database work, and network operations off the UI thread. Add loading, empty, retry, and error states.
+- Handle large playlists efficiently (at least 600+ channels) with paging/lazy lists, caching, and no main-thread blocking.
+- Add robust M3U and XMLTV parsing, duplicate handling, malformed-entry recovery, and URL/file import. Support multiple independent playlists.
+- Implement Xtream Codes as a separate provider adapter; do not confuse it with a plain M3U URL.
+- Recording, Timeshift, and Multiview must be capability-aware and tested on the target device. Do not display fake controls as working features.
+- Add tests for playlist parsing, EPG matching, repository/database operations, and key ViewModel states.
+- After each stage, build the project and fix all compilation errors. Report warnings separately. Do not claim the APK is ready until a successful build is confirmed.
+- Keep the app stable and fast; prioritize playback reliability and remote navigation over decorative effects.
+
+DELIVERY
+First inspect and report the project structure. Then implement in stages: (1) design system/navigation, (2) playlists + M3U/Xtream, (3) EPG/channel browsing/player, (4) VOD, (5) recording/timeshift/multiview capability-aware support. Preserve a working build after each stage. Use the numbered images as visual references, not as a reason to replace existing working project code.
