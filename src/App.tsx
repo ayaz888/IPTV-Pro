@@ -420,15 +420,19 @@ export default function App() {
     const seenUrls = new Set<string>();
     const combined: Channel[] = [];
     for (const channel of countryResults.flat()) {
+      const countryKey = channel.group;
       const tvgKey = channel.tvgId.trim().toLocaleLowerCase().split('@')[0];
       const nameKey = channel.name.toLocaleLowerCase().normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+        .replace(/[\u0300-\u036f]/g, '').replace(/[ⓈⓎⒼ]/g, '').replace(/\([^)]*\)/g, '')
+        .replace(/[^a-z0-9]/g, '');
+      const scopedId = tvgKey ? countryKey + '|' + tvgKey : '';
+      const scopedName = nameKey ? countryKey + '|' + nameKey : '';
       const urlKey = channel.url.trim().toLocaleLowerCase();
-      if ((tvgKey && seenIds.has(tvgKey)) || (nameKey && seenNames.has(nameKey)) || seenUrls.has(urlKey)) {
+      if ((scopedId && seenIds.has(scopedId)) || (scopedName && seenNames.has(scopedName)) || seenUrls.has(urlKey)) {
         continue;
       }
-      if (tvgKey) seenIds.add(tvgKey);
-      if (nameKey) seenNames.add(nameKey);
+      if (scopedId) seenIds.add(scopedId);
+      if (scopedName) seenNames.add(scopedName);
       seenUrls.add(urlKey);
       combined.push(channel);
     }
