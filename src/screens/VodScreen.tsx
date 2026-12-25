@@ -217,6 +217,52 @@ export const VodScreen: React.FC<VodScreenProps> = ({
             </div>
             <div className="p-6 overflow-y-auto space-y-5">
               <p className="text-[14px] text-[#D4D4D4] leading-relaxed">{selectedItem.synopsis}</p>
+
+              {selectedItem.type === 'series' && (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <h4 className="text-[17px] font-semibold text-white">Mövsümlər və seriyalar</h4>
+                    {episodes.length > 0 && (
+                      <select value={selectedSeason} onChange={(e) => setSelectedSeason(Number(e.target.value))}
+                        className="bg-[#171717] border border-[#333] rounded px-3 py-2 text-white text-[13px]">
+                        {Array.from(new Set(episodes.map((ep) => ep.season))).sort((a,b) => a-b).map((season) => (
+                          <option key={season} value={season}>Mövsüm {season}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                  {episodesLoading && <p className="text-[13px] text-[#aaa]">Seriyalar yüklənir...</p>}
+                  {episodesError && <p className="text-[13px] text-[#fbbf24]">{episodesError}</p>}
+                  {!episodesLoading && episodes.length > 0 && (
+                    <div className="max-h-[250px] overflow-y-auto space-y-2 pr-1">
+                      {episodes.filter((ep) => ep.season === selectedSeason).map((ep) => (
+                        <div key={ep.id} className="flex items-center gap-3 p-2.5 rounded bg-[#191919] border border-[#292929]">
+                          {ep.stillUrl && <img src={ep.stillUrl} alt="" loading="lazy" className="w-[92px] aspect-video object-cover rounded" />}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[13px] font-semibold text-white">{ep.episode}. {ep.title}</p>
+                            {ep.duration && <p className="text-[11px] text-[#999]">{ep.duration}</p>}
+                          </div>
+                          {ep.streamUrl ? (
+                            <button type="button" data-tv-focusable="true" onClick={() => {
+                              setPlayingTitle(`${selectedItem.title} — ${ep.episode}. ${ep.title}`);
+                              setPlayingStreamUrl(ep.streamUrl!);
+                            }} className="px-3 py-2 rounded bg-[#0878F9] text-white text-[12px] font-semibold">İzlə</button>
+                          ) : (
+                            <span className="text-[11px] text-[#888]">Video mənbəyi yoxdur</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {!episodesLoading && !episodesError && episodes.length === 0 && (
+                    <p className="text-[12px] text-[#999]">Seriya məlumatı tapılmadı.</p>
+                  )}
+                  {episodes.length > 0 && !episodes.some((ep) => ep.streamUrl) && (
+                    <p className="text-[12px] text-[#999]">Burada seriya adları və afişaları göstərilir. Videonu izləmək üçün həmin seriyanı təqdim edən açıq və ya şəxsi yayım mənbəyi lazımdır.</p>
+                  )}
+                </section>
+              )}
+
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
