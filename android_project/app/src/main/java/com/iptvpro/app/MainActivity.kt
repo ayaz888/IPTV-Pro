@@ -4,19 +4,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -35,8 +31,6 @@ class MainActivity : ComponentActivity() {
 private fun IptvProHome() {
     val sections = listOf("Canlı TV", "TV Bələdçisi", "Filmlər", "Playlistlər", "Yazılar", "Ayarlar")
     var selected by remember { mutableIntStateOf(0) }
-    var status by remember { mutableStateOf("IPTV Pro hazırdır — playlist əlavə edin") }
-    val requester = remember { FocusRequester() }
 
     Row(Modifier.fillMaxSize().background(ScreenBlack).padding(28.dp)) {
         Column(
@@ -47,12 +41,12 @@ private fun IptvProHome() {
             Spacer(Modifier.height(14.dp))
             sections.forEachIndexed { index, label ->
                 val active = selected == index
-                androidx.compose.foundation.clickable
                 Box(
-                    Modifier.fillMaxWidth().background(if (active) FocusBlue else Color.Transparent)
-                        .padding(horizontal = 14.dp, vertical = 13.dp)
-                        .onFocusChangedCompat { }
-                        .focusable(),
+                    Modifier.fillMaxWidth()
+                        .background(if (active) FocusBlue else Color.Transparent)
+                        .clickable { selected = index }
+                        .focusable()
+                        .padding(horizontal = 14.dp, vertical = 13.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(label, color = Color.White, fontSize = 18.sp)
@@ -63,9 +57,13 @@ private fun IptvProHome() {
             Text(sections[selected], color = Color.White, fontSize = 30.sp)
             Spacer(Modifier.height(20.dp))
             Box(Modifier.fillMaxWidth().weight(1f).background(PanelBlack).padding(24.dp)) {
-                Text(status, color = Color.LightGray, fontSize = 20.sp)
+                Text(
+                    "IPTV Pro ilkin Android TV interfeysidir. Playlist əlavəetmə və canlı yayım modulları növbəti mərhələdə qoşulacaq.",
+                    color = Color.LightGray,
+                    fontSize = 20.sp
+                )
             }
-            Text("Pult: ox/sağ • OK: seç • BACK: geri", color = Color.Gray, fontSize = 14.sp)
+            Text("Pult: ox düymələri • OK: seç • BACK: geri", color = Color.Gray, fontSize = 14.sp)
         }
     }
 }
