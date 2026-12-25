@@ -62,8 +62,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 /**
- * First-install channel pack: real public Azerbaijani streams bundled with the app.
- * Stream availability is controlled by the broadcasters and may change.
+ * First-install channel pack: candidate public HLS endpoints bundled with the app.
+ * Reachability varies by broadcaster, region, and ISP; playback is not guaranteed.
  */
 const INITIAL_AZ_PLAYLIST_ID = 'sample_az';
 const INITIAL_AZ_CHANNELS: Channel[] = parseM3uPlaylist(
