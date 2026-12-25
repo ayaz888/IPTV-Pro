@@ -86,8 +86,7 @@ jobs:
 
       - name: Package updated project
         run: |
-          zip -r AuraPlay_IPTV_AndroidTV_Project.zip . \\
-            -x ".git/*" "node_modules/*" "android/.gradle/*" "android/**/build/intermediates/*" "android/**/build/tmp/*"
+          zip -r AuraPlay_IPTV_AndroidTV_Project.zip . -x ".git/*" "node_modules/*" "android/.gradle/*" "android/**/build/intermediates/*" "android/**/build/tmp/*"
 
       - name: Upload APK and source ZIP
         uses: actions/upload-artifact@v4
