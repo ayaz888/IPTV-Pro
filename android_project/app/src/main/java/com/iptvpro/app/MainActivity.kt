@@ -69,6 +69,7 @@ private fun IptvProHome() {
     var groupFilter by remember { mutableStateOf("Hamısı") }
     var playerExpanded by remember { mutableStateOf(false) }
     var addStep by remember { mutableIntStateOf(0) }
+    var pendingPlaylist by remember { mutableStateOf<String?>(null) }
     var sourceMode by remember { mutableStateOf("URL") }
     var savedPlaylistNames by remember { mutableStateOf(emptyList<String>()) }
 
@@ -82,13 +83,10 @@ private fun IptvProHome() {
         }
         val safeName = name.ifBlank { "Playlist ${savedPlaylistNames.size + 1}" }
         val key = "playlist_${System.currentTimeMillis()}"
-        prefs.edit().putString(key, text).putString("last_m3u", text)
-            .putString("last_playlist_name", safeName).apply()
-        savedPlaylistNames = prefs.all.keys.filter { it.startsWith("playlist_") }.mapNotNull {
-            prefs.getString(it, null)?.let { _ -> prefs.getString("${it}_name", null) }
-        }
-        // Keep a separate name record for the newly saved playlist.
-        prefs.edit().putString("${key}_name", safeName).apply()
+        prefs.edit().putString(key, text).putString("${key}_name", safeName)
+            .putString("last_m3u", text).putString("last_playlist_name", safeName).apply()
+        savedPlaylistNames = prefs.all.keys.filter { it.startsWith("playlist_") && !it.endsWith("_name") }
+            .mapNotNull { prefs.getString("${it}_name", null) }
         channels = parsed
         selectedChannel = parsed.firstOrNull()
         groupFilter = "Hamısı"
@@ -108,7 +106,15 @@ private fun IptvProHome() {
                         context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                             ?: error("Fayl açıla bilmədi")
                     }
-                    acceptPlaylist(text, uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: playlistName)
+                    val parsed = M3uParser.parse(text)
+                    if (parsed.isEmpty()) {
+                        status = "Bu faylda kanal tapılmadı. M3U formatını yoxlayın."
+                    } else {
+                        pendingPlaylist = text
+                        playlistName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: playlistName
+                        addStep = 1
+                        status = "${parsed.size} kanal tapıldı. Playlist adını təsdiqləyin."
+                    }
                 } catch (e: Exception) {
                     status = "Fayl xətası: ${e.localizedMessage ?: "oxunmadı"}"
                 } finally { loading = false }
@@ -261,8 +267,10 @@ private fun IptvProHome() {
                                                 val parsed = M3uParser.parse(body)
                                                 if (parsed.isEmpty()) status = "Bu URL-dən kanal tapılmadı"
                                                 else {
+                                                    pendingPlaylist = body
                                                     playlistName = target.substringAfterLast('/').substringBefore('?').ifBlank { "M3U playlist" }
-                                                    acceptPlaylist(body, playlistName)
+                                                    addStep = 1
+                                                    status = "${parsed.size} kanal tapıldı. Playlist adını təsdiqləyin."
                                                 }
                                             } catch (e: Exception) {
                                                 status = "URL açıla bilmədi: ${e.localizedMessage ?: "əlaqəni yoxlayın"}"
@@ -277,7 +285,10 @@ private fun IptvProHome() {
                         } else {
                             Text("Playlist adı", color = Color.White, fontSize = 14.sp)
                             TextFieldLine(playlistName, { playlistName = it }, "Mənim playlistim")
-                            FocusAction("Yadda saxla və kanalları aç", onClick = { selectedSection = 0 })
+                            FocusAction("Yadda saxla və kanalları aç", enabled = pendingPlaylist != null) {
+                                pendingPlaylist?.let { acceptPlaylist(it, playlistName) }
+                            }
+                            FocusAction("Geri", onClick = { addStep = 0; pendingPlaylist = null })
                         }
                         Text(status, color = Muted, fontSize = 12.sp)
                         Text("M3U və M3U8 formatları dəstəklənir. Yayım linkləri provayder tərəfindən açıq olmalıdır.", color = Muted, fontSize = 11.sp)
