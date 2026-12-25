@@ -74,7 +74,7 @@ private fun IptvProHome() {
     var pendingPlaylist by remember { mutableStateOf<String?>(null) }
     var sourceMode by remember { mutableStateOf("URL") }
     var savedPlaylistNames by remember { mutableStateOf(emptyList<String>()) }
-    var epgUrl by remember { mutableStateOf(prefs.getString("epg_url", "") ?: "") }
+    var epgUrl by remember { mutableStateOf("") }
     var epgPrograms by remember { mutableStateOf(emptyList<EpgProgram>()) }
     var epgLoading by remember { mutableStateOf(false) }
     var epgStatus by remember { mutableStateOf("XMLTV ünvanı əlavə edilməyib") }
@@ -129,6 +129,7 @@ private fun IptvProHome() {
     }
 
     LaunchedEffect(Unit) {
+        epgUrl = prefs.getString("epg_url", "") ?: ""
         val saved = prefs.getString("last_m3u", null)
         val lastName = prefs.getString("last_playlist_name", "Mənim playlistim") ?: "Mənim playlistim"
         if (!saved.isNullOrBlank()) {
