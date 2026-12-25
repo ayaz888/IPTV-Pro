@@ -59,7 +59,9 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
   const [volume] = useState(0.85);
-  const [showOsd, setShowOsd] = useState(true);
+  const [showOsd, setShowOsd] = useState(false);
+  const [channelOverlay, setChannelOverlay] = useState(false);
+  const [overlayChannelIndex, setOverlayChannelIndex] = useState(0);
   const [openMenu, setOpenMenu] = useState<'none' | 'info' | 'cc' | 'audio' | 'aspect' | 'more'>('none');
   const [caps, setCaps] = useState<PlaybackCapabilities>({
     canSeek: false,
@@ -105,26 +107,45 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      revealOsd();
-      if (e.key === 'Escape' || e.key === 'Backspace') {
-        e.preventDefault();
-        if (openMenu !== 'none') setOpenMenu('none');
+      const key = e.key;
+      const isBack = ['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(key);
+      const isOk = ['Enter', 'NumpadEnter', 'Select', 'DPAD_CENTER'].includes(key);
+      if (isBack) {
+        e.preventDefault(); e.stopPropagation();
+        if (channelOverlay) setChannelOverlay(false);
+        else if (openMenu !== 'none') setOpenMenu('none');
+        else if (showOsd) setShowOsd(false);
         else onBack();
-      } else if (openMenu === 'none' && (e.key === 'PageUp' || e.key === 'ArrowUp')) {
-        e.preventDefault();
-        goRelative(-1);
-      } else if (openMenu === 'none' && (e.key === 'PageDown' || e.key === 'ArrowDown')) {
-        e.preventDefault();
-        goRelative(1);
-      } else if (e.key === ' ') {
-        e.preventDefault();
-        setPaused((p) => !p);
+        return;
       }
+      if (channelOverlay) {
+        if (key === 'ArrowUp' || key === 'PageUp') { e.preventDefault(); setOverlayChannelIndex((i) => Math.max(0, i - 1)); }
+        else if (key === 'ArrowDown' || key === 'PageDown') { e.preventDefault(); setOverlayChannelIndex((i) => Math.min(channels.length - 1, i + 1)); }
+        else if (isOk && channels[overlayChannelIndex]) { e.preventDefault(); e.stopPropagation(); onSwitchChannel(channels[overlayChannelIndex]); setChannelOverlay(false); revealOsd(); }
+        return;
+      }
+      if (key === 'ArrowUp' || key === 'PageUp') { e.preventDefault(); e.stopPropagation(); goRelative(-1); return; }
+      if (key === 'ArrowDown' || key === 'PageDown') { e.preventDefault(); e.stopPropagation(); goRelative(1); return; }
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        if (showOsd) { e.preventDefault();
+          const items = Array.from(document.querySelectorAll<HTMLElement>('[data-player-control="true"]'));
+          if (items.length) { const at = items.indexOf(document.activeElement as HTMLElement); items[(at + (key === 'ArrowRight' ? 1 : -1) + items.length) % items.length]?.focus(); }
+        } return;
+      }
+      if (isOk || key === ' ') {
+        e.preventDefault(); e.stopPropagation();
+        if (!showOsd) { revealOsd(); document.querySelector<HTMLElement>('[data-player-control="true"]')?.focus(); }
+        else if (key === ' ') setPaused((p) => !p);
+        else { const active = document.activeElement; if (active instanceof HTMLElement && active.matches('[data-player-control="true"]')) active.click(); else document.querySelector<HTMLElement>('[data-player-control="true"]')?.focus(); }
+        return;
+      }
+      if (key === 'ChannelUp') { e.preventDefault(); goRelative(-1); }
+      else if (key === 'ChannelDown') { e.preventDefault(); goRelative(1); }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openMenu, currentIdx, channels.length]);
+  }, [openMenu, currentIdx, channels.length, channelOverlay, overlayChannelIndex, showOsd]);
 
   const { currentProg, nextProg, progressPct } = useMemo(() => {
     if (!channel) return { currentProg: null, nextProg: null, progressPct: 0 };
@@ -176,6 +197,21 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
           {channel.quality && (
             <span className="text-[13px] font-mono text-[#E8EAED]">{channel.quality}</span>
           )}
+        </div>
+      )}
+
+      {channelOverlay && (
+        <div className="absolute left-7 top-1/2 -translate-y-1/2 z-40 w-[min(420px,42vw)] max-h-[72vh] overflow-hidden rounded-[8px] border border-[#4A90E2] bg-[#121417]/95 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="px-5 py-3 border-b border-[#31363F] text-[18px] font-semibold text-white">Kanal siyahısı</div>
+          <div className="max-h-[calc(72vh-56px)] overflow-y-auto p-2">
+            {channels.map((item, index) => (
+              <button key={item.id} type="button" data-player-menu-item="true" onMouseEnter={() => setOverlayChannelIndex(index)} onClick={() => { onSwitchChannel(item); setOverlayChannelIndex(index); setChannelOverlay(false); revealOsd(); }} className={'w-full flex items-center gap-3 rounded-[5px] px-3 py-2.5 text-left ' + (index === overlayChannelIndex ? 'bg-[#E8EAED] text-[#121417] ring-2 ring-[#64B5F6]' : 'text-white hover:bg-[#252930]')}>
+                <span className="w-9 text-[13px] font-mono opacity-70">{String(item.number).padStart(3, '0')}</span>
+                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{item.name}</span>
+                {item.id === channel?.id && <span className="text-[11px] font-semibold">CANLI</span>}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -299,7 +335,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate('channels')}
+                onClick={() => { setOverlayChannelIndex(Math.max(0, currentIdx)); setChannelOverlay(true); revealOsd(); }}
                 className="w-full text-left px-3 py-2 rounded hover:bg-[#252930]"
               >
                 Kanal siyahısı
@@ -379,7 +415,7 @@ export const FullscreenPlayerScreen: React.FC<FullscreenPlayerScreenProps> = ({
         <div className="bg-black px-8 py-4 flex items-center gap-6">
           <button
             type="button"
-            data-tv-focusable="true"
+            data-tv-focusable="true" data-player-control="true"
             onClick={() => setPaused((p) => !p)}
             className="p-1.5 text-white hover:text-[#E8EAED]"
             aria-label={paused ? 'Oynat' : 'Pauza'}
