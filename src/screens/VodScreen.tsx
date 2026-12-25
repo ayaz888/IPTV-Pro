@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bookmark, Menu, Play, Search, Settings, X } from 'lucide-react';
-import { CategoryId, ScreenId, VodItem, VodSourceConfig } from '../types/iptv';
+import { CategoryId, ScreenId, VodItem, VodSourceConfig, XtreamAccount, VodEpisode } from '../types/iptv';
+import { proxyFetch, fetchXtreamSeriesEpisodes } from '../lib/xtream';
 import { Sidebar } from '../components/Sidebar';
 import { VideoPlayerEngine } from '../components/VideoPlayerEngine';
 
@@ -13,6 +14,8 @@ interface VodScreenProps {
   watchlistIds: string[];
   onToggleWatchlist: (id: string) => void;
   vodSources: VodSourceConfig[];
+  xtreamAccounts: XtreamAccount[];
+  tmdbApiKey: string;
   initialSelectedVod?: VodItem | null;
 }
 
@@ -32,6 +35,8 @@ export const VodScreen: React.FC<VodScreenProps> = ({
   watchlistIds,
   onToggleWatchlist,
   vodSources,
+  xtreamAccounts,
+  tmdbApiKey,
   initialSelectedVod = null,
 }) => {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -40,6 +45,60 @@ export const VodScreen: React.FC<VodScreenProps> = ({
   const [playingStreamUrl, setPlayingStreamUrl] = useState<string | null>(null);
   const [playingTitle, setPlayingTitle] = useState('');
   const [languageFilter, setLanguageFilter] = useState<'all' | 'TR' | 'RU'>('all');
+  const [episodes, setEpisodes] = useState<VodEpisode[]>([]);
+  const [selectedSeason, setSelectedSeason] = useState(1);
+  const [episodesLoading, setEpisodesLoading] = useState(false);
+  const [episodesError, setEpisodesError] = useState('');
+
+
+  useEffect(() => {
+    let cancelled = false;
+    setEpisodes([]);
+    setSelectedSeason(1);
+    setEpisodesError('');
+    if (!selectedItem || selectedItem.type !== 'series') return;
+    const load = async () => {
+      setEpisodesLoading(true);
+      try {
+        let list: VodEpisode[] = [];
+        if (selectedItem.xtreamSeriesId && selectedItem.xtreamAccountId) {
+          const account = xtreamAccounts.find((a) => a.id === selectedItem.xtreamAccountId);
+          if (!account) throw new Error('Serialın Xtream hesabı tapılmadı.');
+          list = await fetchXtreamSeriesEpisodes({
+            serverUrl: account.serverUrl, username: account.username,
+            password: account.password, seriesId: selectedItem.xtreamSeriesId,
+          });
+        } else if (selectedItem.tmdbId) {
+          if (!tmdbApiKey.trim()) throw new Error('Mövsüm və seriya məlumatları üçün TMDB API açarını Parametrlərdə daxil edin.');
+          const lang = selectedItem.language === 'RU' ? 'ru-RU' : 'tr-TR';
+          const details = await proxyFetch(`https://api.themoviedb.org/3/tv/${selectedItem.tmdbId}?api_key=${encodeURIComponent(tmdbApiKey)}&language=${lang}`, 'json');
+          if (!details.ok || !details.body) throw new Error(details.error || 'Mövsümlər yüklənmədi.');
+          const info = JSON.parse(details.body) as { seasons?: Array<{ season_number: number }> };
+          const seasons = (info.seasons || []).filter((s) => s.season_number > 0);
+          const batches = await Promise.all(seasons.map(async (season) => {
+            const response = await proxyFetch(`https://api.themoviedb.org/3/tv/${selectedItem.tmdbId}/season/${season.season_number}?api_key=${encodeURIComponent(tmdbApiKey)}&language=${lang}`, 'json');
+            if (!response.ok || !response.body) return [];
+            const data = JSON.parse(response.body) as { episodes?: Array<{ id:number; episode_number:number; name:string; overview?:string; still_path?:string|null; runtime?:number }> };
+            return (data.episodes || []).map((ep) => ({
+              id: `tmdb-ep:${ep.id}`, season: season.season_number, episode: ep.episode_number,
+              title: ep.name, synopsis: ep.overview,
+              duration: ep.runtime ? `${ep.runtime} dəq.` : undefined,
+              stillUrl: ep.still_path ? `https://image.tmdb.org/t/p/w500${ep.still_path}` : undefined,
+            }));
+          }));
+          list = batches.flat();
+        } else if (selectedItem.episodes?.length) list = selectedItem.episodes;
+        else throw new Error('Seriya siyahısı üçün video provayderi qoşulmayıb.');
+        if (!cancelled) setEpisodes(list);
+      } catch (error) {
+        if (!cancelled) setEpisodesError(error instanceof Error ? error.message : 'Seriyalar yüklənmədi.');
+      } finally {
+        if (!cancelled) setEpisodesLoading(false);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [selectedItem, xtreamAccounts, tmdbApiKey]);
 
   const watchSet = useMemo(() => new Set(watchlistIds), [watchlistIds]);
 
@@ -217,6 +276,74 @@ export const VodScreen: React.FC<VodScreenProps> = ({
             </div>
             <div className="p-6 overflow-y-auto space-y-5">
               <p className="text-[14px] text-[#D4D4D4] leading-relaxed">{selectedItem.synopsis}</p>
+
+              {selectedItem.type === 'series' && (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <h4 className="text-[17px] font-semibold text-white">Mövsümlər və seriyalar</h4>
+                    {episodes.length > 0 && <select value={selectedSeason} onChange={(e) => setSelectedSeason(Number(e.target.value))} className="bg-[#171717] border border-[#333] rounded px-3 py-2 text-white text-[13px]">
+                      {Array.from(new Set(episodes.map((ep) => ep.season))).sort((a,b) => a-b).map((s) => <option key={s} value={s}>Mövsüm {s}</option>)}
+                    </select>}
+                  </div>
+                  {episodesLoading && <p className="text-[13px] text-[#aaa]">Seriyalar yüklənir...</p>}
+                  {episodesError && <p className="text-[13px] text-[#fbbf24]">{episodesError}</p>}
+                  {!episodesLoading && episodes.filter((ep) => ep.season === selectedSeason).map((ep) => (
+                    <div key={ep.id} className="flex items-center gap-3 p-2.5 rounded bg-[#191919] border border-[#292929]">
+                      {ep.stillUrl && <img src={ep.stillUrl} alt="" loading="lazy" className="w-[92px] aspect-video object-cover rounded" />}
+                      <div className="flex-1 min-w-0"><p className="text-[13px] font-semibold text-white">{ep.episode}. {ep.title}</p>{ep.duration && <p className="text-[11px] text-[#999]">{ep.duration}</p>}</div>
+                      {ep.streamUrl ? <button type="button" data-tv-focusable="true" onClick={() => { setPlayingTitle(`${selectedItem.title} — ${ep.episode}. ${ep.title}`); setPlayingStreamUrl(ep.streamUrl!); }} className="px-3 py-2 rounded bg-[#0878F9] text-white text-[12px] font-semibold">İzlə</button> : <span className="text-[11px] text-[#888]">Video yoxdur</span>}
+                    </div>
+                  ))}
+                  {episodes.length > 0 && !episodes.some((ep) => ep.streamUrl) && <p className="text-[12px] text-[#999]">Afişa və seriya məlumatları kataloqdan gəlir. Videonu izləmək üçün həmin seriyanın açıq və ya qoşulmuş yayım mənbəyi lazımdır.</p>}
+                </section>
+              )}
+
+
+              {selectedItem.type === 'series' && (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <h4 className="text-[17px] font-semibold text-white">Mövsümlər və seriyalar</h4>
+                    {episodes.length > 0 && (
+                      <select value={selectedSeason} onChange={(e) => setSelectedSeason(Number(e.target.value))}
+                        className="bg-[#171717] border border-[#333] rounded px-3 py-2 text-white text-[13px]">
+                        {Array.from(new Set(episodes.map((ep) => ep.season))).sort((a,b) => a-b).map((season) => (
+                          <option key={season} value={season}>Mövsüm {season}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                  {episodesLoading && <p className="text-[13px] text-[#aaa]">Seriyalar yüklənir...</p>}
+                  {episodesError && <p className="text-[13px] text-[#fbbf24]">{episodesError}</p>}
+                  {!episodesLoading && episodes.length > 0 && (
+                    <div className="max-h-[250px] overflow-y-auto space-y-2 pr-1">
+                      {episodes.filter((ep) => ep.season === selectedSeason).map((ep) => (
+                        <div key={ep.id} className="flex items-center gap-3 p-2.5 rounded bg-[#191919] border border-[#292929]">
+                          {ep.stillUrl && <img src={ep.stillUrl} alt="" loading="lazy" className="w-[92px] aspect-video object-cover rounded" />}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[13px] font-semibold text-white">{ep.episode}. {ep.title}</p>
+                            {ep.duration && <p className="text-[11px] text-[#999]">{ep.duration}</p>}
+                          </div>
+                          {ep.streamUrl ? (
+                            <button type="button" data-tv-focusable="true" onClick={() => {
+                              setPlayingTitle(`${selectedItem.title} — ${ep.episode}. ${ep.title}`);
+                              setPlayingStreamUrl(ep.streamUrl!);
+                            }} className="px-3 py-2 rounded bg-[#0878F9] text-white text-[12px] font-semibold">İzlə</button>
+                          ) : (
+                            <span className="text-[11px] text-[#888]">Video mənbəyi yoxdur</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {!episodesLoading && !episodesError && episodes.length === 0 && (
+                    <p className="text-[12px] text-[#999]">Seriya məlumatı tapılmadı.</p>
+                  )}
+                  {episodes.length > 0 && !episodes.some((ep) => ep.streamUrl) && (
+                    <p className="text-[12px] text-[#999]">Burada seriya adları və afişaları göstərilir. Videonu izləmək üçün həmin seriyanı təqdim edən açıq və ya şəxsi yayım mənbəyi lazımdır.</p>
+                  )}
+                </section>
+              )}
+
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"

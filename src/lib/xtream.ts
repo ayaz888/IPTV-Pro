@@ -187,6 +187,8 @@ export async function connectXtreamAccount(params: {
       posterUrl: typeof s.cover === 'string' ? s.cover : undefined,
       posterPalette: POSTER_PALETTES[(i + 2) % POSTER_PALETTES.length],
       sourceName: 'Xtream Codes',
+      xtreamSeriesId: String(s.series_id || i),
+      xtreamAccountId: params.accountId,
       isConfiguredDemo: false,
     });
   }
@@ -199,4 +201,33 @@ export async function connectXtreamAccount(params: {
     seriesCount: seriesRaw.length,
     expirationDate,
   };
+}
+
+
+/** Load episode streams only from the user's configured Xtream subscription. */
+export async function fetchXtreamSeriesEpisodes(params: {
+  serverUrl: string; username: string; password: string; seriesId: string;
+}): Promise<import('../types/iptv').VodEpisode[]> {
+  const base = normalizeServerUrl(params.serverUrl);
+  const query = `username=${encodeURIComponent(params.username)}&password=${encodeURIComponent(params.password)}&action=get_series_info&series_id=${encodeURIComponent(params.seriesId)}`;
+  const response = await proxyFetch(`${base}/player_api.php?${query}`, 'json');
+  if (!response.ok || !response.body) throw new Error(response.error || 'Seriya bölümləri yüklənmədi.');
+  const payload = JSON.parse(response.body) as { episodes?: Record<string, Array<Record<string, unknown>>> };
+  const result: import('../types/iptv').VodEpisode[] = [];
+  for (const [seasonKey, list] of Object.entries(payload.episodes || {})) {
+    const season = Number(seasonKey) || 1;
+    for (const [index, ep] of list.entries()) {
+      const id = String(ep.id || '');
+      if (!id) continue;
+      const ext = String(ep.container_extension || 'mp4');
+      result.push({
+        id: `xtream-episode:${params.seriesId}:${id}`,
+        season, episode: Number(ep.episode_num) || index + 1,
+        title: String(ep.title || ep.name || `Seriya ${index + 1}`),
+        duration: ep.duration ? String(ep.duration) : undefined,
+        streamUrl: `${base}/series/${encodeURIComponent(params.username)}/${encodeURIComponent(params.password)}/${id}.${ext}`,
+      });
+    }
+  }
+  return result.sort((a,b) => a.season - b.season || a.episode - b.episode);
 }

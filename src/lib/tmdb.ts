@@ -55,6 +55,7 @@ async function discover(
       posterUrl: `https://image.tmdb.org/t/p/w500${item.poster_path}`,
       posterPalette: PALETTES[index % PALETTES.length],
       sourceName: 'TMDB kataloqu',
+      tmdbId: item.id,
       language: originalLanguage.toUpperCase(),
       rating: item.vote_average ? item.vote_average.toFixed(1) : undefined,
     } as VodItem;
