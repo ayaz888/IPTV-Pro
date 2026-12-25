@@ -190,7 +190,7 @@ export default function App() {
         setMenuOpen((v) => !v);
         return;
       }
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') {
         if (menuOpen) {
           e.preventDefault();
           setMenuOpen(false);
