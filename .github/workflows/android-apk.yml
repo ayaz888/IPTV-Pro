@@ -37,9 +37,25 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+          cache-disabled: false
 
-      - name: Build debug APK
-        run: gradle -p android_project :app:assembleDebug --stacktrace
+      - name: Build debug APK with dependency retry
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt ${attempt}/4"
+            gradle -p android_project :app:assembleDebug --stacktrace --no-daemon
+            result=$?
+            if [ "$result" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              echo "Build failed (possibly a temporary Maven rate limit). Waiting 25 seconds before retry..."
+              sleep 25
+            fi
+          done
+          exit "$result"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
