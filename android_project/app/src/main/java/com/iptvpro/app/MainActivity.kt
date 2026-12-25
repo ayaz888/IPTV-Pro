@@ -129,7 +129,7 @@ private fun IptvProHome() {
                 val tagged = body.lineSequence().joinToString("\n") { line ->
                     if (line.trimStart().startsWith("#EXTINF", true) &&
                         !line.contains("group-title=", true)
-                    ) line.replaceFirst("#EXTINF:", "#EXTINF:-1 group-title=\"Azərbaycan\" ")
+                    ) line.replaceFirst("#EXTINF:-1", "#EXTINF:-1 group-title=\"Azərbaycan\"")
                     else line
                 }
                 val parsed = M3uParser.parse(tagged)
