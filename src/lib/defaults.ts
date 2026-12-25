@@ -85,6 +85,17 @@ export const SAMPLE_PLAYLISTS: Playlist[] = [
     autoRefreshHours: 24,
     lastError: null,
   },
+  {
+    id: 'turkiye_daily_free',
+    name: 'Türkiyə — Gündəlik yenilənən açıq kanallar',
+    type: 'm3u_url',
+    url: 'https://raw.githubusercontent.com/alpayaydemir-ui/tv-kanal-listesi/main/turkiye-ucretsiz.m3u',
+    enabled: true,
+    channelCount: 0,
+    lastUpdated: null,
+    autoRefreshHours: 24,
+    lastError: null,
+  },
 ];
 
 export const SAMPLE_CHANNELS: Channel[] = [
