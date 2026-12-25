@@ -74,6 +74,17 @@ export const SAMPLE_PLAYLISTS: Playlist[] = [
     autoRefreshHours: 0,
     isSample: true,
   },
+  {
+    id: 'iptv_org_ru',
+    name: 'Rusiya — Açıq kanallar (iptv-org)',
+    type: 'm3u_url',
+    url: 'https://iptv-org.github.io/iptv/streams/ru.m3u',
+    enabled: true,
+    channelCount: 0,
+    lastUpdated: null,
+    autoRefreshHours: 24,
+    lastError: null,
+  },
 ];
 
 export const SAMPLE_CHANNELS: Channel[] = [
