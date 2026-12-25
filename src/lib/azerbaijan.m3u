@@ -1,6 +1,7 @@
 #EXTM3U
-# Verified public/free-to-air Azerbaijan-focused HLS streams.
-# Source playlist: byrvr/azeri-iptv. Streams may change or be geo-restricted.
+# Candidate public HLS streams collected from the byrvr/azeri-iptv source.
+# Endpoints may change or be geo-restricted; the app/CI does not certify playback.
+# Some entries are Azerbaijani-language regional channels outside Azerbaijan.
 #EXTINF:-1 tvg-id="ictimaitv" tvg-name="İctimai TV" tvg-logo="https://yoda.az/logos/itv.png" group-title="AZ • Xəbərlər",İctimai TV
 https://live.itv.az/itv.m3u8
 #EXTINF:-1 tvg-id="atv" tvg-name="ATV" tvg-logo="https://yoda.az/logos/atv.svg" group-title="AZ • Əyləncə",ATV
