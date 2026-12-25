@@ -256,7 +256,7 @@ private fun IptvProHome() {
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                         FocusAction(
-                                            if (selectedChannel?.id in favoriteIds) "★ Seçilmişlərdə" else "☆ Seçilmişlərə əlavə et",
+                                            if (selectedChannel?.id?.let { it in favoriteIds } == true) "★ Seçilmişlərdə" else "☆ Seçilmişlərə əlavə et",
                                             onClick = {
                                                 selectedChannel?.let { channel ->
                                                     favoriteIds = if (channel.id in favoriteIds) favoriteIds - channel.id else favoriteIds + channel.id
