@@ -4,6 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   DEFAULT_SETTINGS,
   INITIAL_RECORDINGS,
@@ -54,12 +56,24 @@ export default function App() {
   const [history, setHistory] = useState<ScreenId[]>([]);
   const [activeCategory, setActiveCategory] = useState<CategoryId>('all');
 
-  const [playlists, setPlaylists] = useState<Playlist[]>(() =>
-    storage.getPlaylists(SAMPLE_PLAYLISTS)
-  );
-  const [allChannels, setAllChannels] = useState<Channel[]>(() =>
-    storage.getChannels(SAMPLE_CHANNELS)
-  );
+  const [playlists, setPlaylists] = useState<Playlist[]>(() => {
+    const saved = storage.getPlaylists([]);
+    if (saved.length === 0) return SAMPLE_PLAYLISTS;
+    // Replace the previous empty demo playlist with the bundled Azerbaijan pack.
+    if (saved.some((item) => item.isSample)) {
+      return [...saved.filter((item) => !item.isSample), ...SAMPLE_PLAYLISTS];
+    }
+    return saved;
+  });
+  const [allChannels, setAllChannels] = useState<Channel[]>(() => {
+    const saved = storage.getChannels([]);
+    if (saved.length === 0) return SAMPLE_CHANNELS;
+    const hasOldDemo = saved.some((item) => item.playlistId === 'sample_az_tr_ru');
+    if (hasOldDemo) {
+      return [...saved.filter((item) => item.playlistId !== 'sample_az_tr_ru' && item.playlistId !== 'sample_az'), ...SAMPLE_CHANNELS];
+    }
+    return saved;
+  });
   const [xtreamAccounts, setXtreamAccounts] = useState<XtreamAccount[]>(() =>
     storage.getXtream([])
   );
@@ -79,9 +93,10 @@ export default function App() {
     storage.getSettings(DEFAULT_SETTINGS)
   );
 
-  const [selectedChannelId, setSelectedChannelId] = useState<string | null>(
-    () => storage.getChannels(SAMPLE_CHANNELS)[0]?.id || null
-  );
+  const [selectedChannelId, setSelectedChannelId] = useState<string | null>(() => {
+    const saved = storage.getChannels([]);
+    return saved.find((item) => item.playlistId !== 'sample_az_tr_ru')?.id || SAMPLE_CHANNELS[0]?.id || null;
+  });
   const [initialVodItem, setInitialVodItem] = useState<VodItem | null>(null);
   const [clockText, setClockText] = useState<string>(getClockString);
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
@@ -175,7 +190,7 @@ export default function App() {
         setMenuOpen((v) => !v);
         return;
       }
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') {
         if (menuOpen) {
           e.preventDefault();
           setMenuOpen(false);
@@ -188,6 +203,27 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [screen, goBack, menuOpen]);
+
+  // Android TV hardware Back button integration.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    let removeListener: (() => void) | undefined;
+    CapacitorApp.addListener('backButton', () => {
+      if (menuOpen) {
+        setMenuOpen(false);
+      } else if (screen !== 'home') {
+        goBack();
+      }
+    }).then((handle) => {
+      if (active) removeListener = () => { void handle.remove(); };
+      else void handle.remove();
+    });
+    return () => {
+      active = false;
+      removeListener?.();
+    };
+  }, [screen, menuOpen, goBack]);
 
   const recordRecent = useCallback((channelId: string) => {
     setRecentChannelIds((prev) => [channelId, ...prev.filter((id) => id !== channelId)].slice(0, 12));
@@ -486,7 +522,7 @@ export default function App() {
   const fontClass = settings.fontScale === 'large' ? 'text-[106%]' : '';
 
   return (
-    <div className={`h-screen w-screen overflow-hidden bg-[#050505] text-white ${fontClass}`}>
+    <div className={`h-screen w-screen overflow-hidden bg-[#121417] text-white ${fontClass}`}>
       {screen === 'home' && (
         <HomeScreen
           activeCategory={activeCategory}
@@ -665,7 +701,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[6px] bg-[#171717] border border-[#0878F9] text-[13.5px] text-white shadow-xl"
+          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[6px] bg-[#252930] border border-[#E8EAED] text-[13.5px] text-white shadow-xl"
         >
           {toast}
         </div>

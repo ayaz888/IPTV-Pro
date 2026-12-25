@@ -19,10 +19,10 @@ function formatOffset(sec: number): string {
 
 /**
  * Image 09 exact layout:
- * - Pure #000000 / #050505 background
+ * - Pure #000000 / #121417 background
  * - Wide video frame filling upper viewport
  * - Top-left overlay: ◀ 00:00:00 | Top-right overlay: Canlı yayım
- * - Below video: centered Rewind / Pause / Forward icons directly above straight #0878F9 bar
+ * - Below video: centered Rewind / Pause / Forward icons directly above straight #E8EAED bar
  */
 export const TimeshiftScreen: React.FC<TimeshiftScreenProps> = ({
   channel,
@@ -105,7 +105,7 @@ export const TimeshiftScreen: React.FC<TimeshiftScreenProps> = ({
   };
 
   return (
-    <div className="h-full w-full bg-[#050505] text-white flex flex-col justify-center px-3 pt-3 pb-5 gap-5 overflow-hidden">
+    <div className="h-full w-full bg-[#121417] text-white flex flex-col justify-center px-3 pt-3 pb-5 gap-5 overflow-hidden">
       {/* Wide video strip (~76% height) matching Image 09 */}
       <div className="relative w-full flex-1 max-h-[76vh] bg-black rounded-[4px] overflow-hidden border border-[#1a1a1a]">
         <VideoPlayerEngine
@@ -125,13 +125,13 @@ export const TimeshiftScreen: React.FC<TimeshiftScreenProps> = ({
           type="button"
           data-tv-focusable="true"
           onClick={jumpToLive}
-          className="absolute top-6 right-7 text-[24px] font-medium text-white hover:text-[#0878F9] drop-shadow"
+          className="absolute top-6 right-7 text-[24px] font-medium text-white hover:text-[#E8EAED] drop-shadow"
         >
           Canlı yayım
         </button>
 
         {channel?.streamUrl && !caps.canSeek && (
-          <div className="absolute bottom-4 left-6 bg-black/80 border border-[#292929] px-3.5 py-2 rounded-[4px] text-[13px] text-[#D4D4D4]">
+          <div className="absolute bottom-4 left-6 bg-black/80 border border-[#31363F] px-3.5 py-2 rounded-[4px] text-[13px] text-[#D4D4D4]">
             Bu yayım catch-up / axtarış buferini dəstəkləmir.
           </div>
         )}
@@ -145,7 +145,7 @@ export const TimeshiftScreen: React.FC<TimeshiftScreenProps> = ({
             data-tv-focusable="true"
             onClick={() => seekBy(-15)}
             disabled={!caps.canSeek}
-            className="p-2 text-white hover:text-[#0878F9] disabled:opacity-45"
+            className="p-2 text-white hover:text-[#E8EAED] disabled:opacity-45"
             aria-label="Geri sar"
           >
             <Rewind className="w-11 h-11 fill-current" />
@@ -155,7 +155,7 @@ export const TimeshiftScreen: React.FC<TimeshiftScreenProps> = ({
             type="button"
             data-tv-focusable="true"
             onClick={() => setPaused((p) => !p)}
-            className="p-2 text-white hover:text-[#0878F9]"
+            className="p-2 text-white hover:text-[#E8EAED]"
             aria-label={paused ? 'Oynat' : 'Pauza'}
           >
             {paused ? (
@@ -170,16 +170,16 @@ export const TimeshiftScreen: React.FC<TimeshiftScreenProps> = ({
             data-tv-focusable="true"
             onClick={() => seekBy(15)}
             disabled={!caps.canSeek}
-            className="p-2 text-white hover:text-[#0878F9] disabled:opacity-45"
+            className="p-2 text-white hover:text-[#E8EAED] disabled:opacity-45"
             aria-label="İrəli sar"
           >
             <FastForward className="w-11 h-11 fill-current" />
           </button>
         </div>
 
-        <div className="w-full max-w-[680px] h-[6px] bg-[#292929] overflow-hidden">
+        <div className="w-full max-w-[680px] h-[6px] bg-[#31363F] overflow-hidden">
           <div
-            className="h-full bg-[#0878F9]"
+            className="h-full bg-[#E8EAED]"
             style={{ width: `${progressPct}%` }}
           />
         </div>

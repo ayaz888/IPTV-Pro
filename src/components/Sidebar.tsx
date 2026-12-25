@@ -33,7 +33,7 @@ const CATEGORY_ICONS: Record<CategoryId, React.ComponentType<{ className?: strin
 };
 
 /**
- * Pure reference-matched left sidebar (#080808):
+ * Pure reference-matched left sidebar (#16181C):
  * AuraPlay logo + exact 8 vertical categories only.
  * Zero extra grids, badges, or clutter.
  */
@@ -45,7 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   return (
     <aside
-      className="w-[260px] lg:w-[344px] shrink-0 bg-[#080808] border-r border-[#1a1a1a] flex flex-col h-full select-none"
+      className="w-[260px] lg:w-[344px] shrink-0 bg-[#16181C] border-r border-[#1a1a1a] flex flex-col h-full select-none"
       aria-label="AuraPlay IPTV menyu"
     >
       {showBrand && (
@@ -76,8 +76,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => onSelectCategory(cat.id)}
               className={`w-full h-[56px] flex items-center gap-4 px-4 rounded-[8px] text-[19px] font-medium transition-colors whitespace-nowrap text-left ${
                 isSelected
-                  ? 'bg-[#0878F9] text-white'
-                  : 'bg-transparent text-[#E5E5E5] hover:bg-[#171717] hover:text-white'
+                  ? 'bg-[#E8EAED] text-[#121417]'
+                  : 'bg-transparent text-[#E5E5E5] hover:bg-[#252930] hover:text-white'
               }`}
             >
               <Icon className="w-[24px] h-[24px] shrink-0" />

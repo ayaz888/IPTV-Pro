@@ -1,0 +1,14 @@
+{
+  "appId": "com.auraplay.iptv",
+  "appName": "AuraPlay IPTV",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Channel, VodItem } from '../types/iptv';
 import { inferCategory, inferLanguage, inferQuality } from './parsers';
 
@@ -13,6 +14,34 @@ export async function proxyFetch(
   url: string,
   mode: 'text' | 'json' | 'head' = 'text'
 ): Promise<ProxyFetchResponse> {
+  // Native Android WebView cannot reach the Express development proxy.
+  // CapacitorHttp performs the request through Android's native networking stack.
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const response = await CapacitorHttp.request({
+        url,
+        method: mode === 'head' ? 'HEAD' : 'GET',
+        headers: { Accept: mode === 'json' ? 'application/json, text/plain, */*' : '*/*' },
+        connectTimeout: 20000,
+        readTimeout: 45000,
+        responseType: mode === 'json' ? 'json' : 'text',
+      });
+      const raw = response.data;
+      const body = typeof raw === 'string' ? raw : raw == null ? '' : JSON.stringify(raw);
+      const headers = response.headers || {};
+      const contentType = Object.entries(headers).find(([key]) => key.toLowerCase() === 'content-type')?.[1];
+      return {
+        ok: response.status >= 200 && response.status < 400,
+        status: response.status,
+        contentType: typeof contentType === 'string' ? contentType : undefined,
+        body: mode === 'head' ? undefined : body,
+        error: response.status >= 400 ? `IPTV server HTTP ${response.status}` : undefined,
+      };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Native HTTP sorğusu uğursuz oldu.' };
+    }
+  }
+
   const res = await fetch('/api/proxy-fetch', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

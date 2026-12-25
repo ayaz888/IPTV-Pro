@@ -60,15 +60,15 @@ export const NavDrawer: React.FC<NavDrawerProps> = ({
       aria-label="Ekranlar"
     >
       <div
-        className="w-[290px] max-w-[85vw] h-full bg-[#080808] border-r border-[#292929] flex flex-col p-4"
+        className="w-[290px] max-w-[85vw] h-full bg-[#16181C] border-r border-[#31363F] flex flex-col p-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between pb-4 mb-2 border-b border-[#292929]">
+        <div className="flex items-center justify-between pb-4 mb-2 border-b border-[#31363F]">
           <AuraPlayLogo size={24} />
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-[5px] hover:bg-[#171717] text-[#A8A8A8] hover:text-white"
+            className="p-1.5 rounded-[5px] hover:bg-[#252930] text-[#9AA0A6] hover:text-white"
             aria-label="Bağla"
           >
             <X className="w-5 h-5" />
@@ -90,8 +90,8 @@ export const NavDrawer: React.FC<NavDrawerProps> = ({
                 }}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[5px] text-[14px] font-medium transition-colors text-left ${
                   active
-                    ? 'bg-[#0878F9] text-white'
-                    : 'text-[#D4D4D4] hover:bg-[#171717] hover:text-white'
+                    ? 'bg-[#E8EAED] text-[#121417]'
+                    : 'text-[#D4D4D4] hover:bg-[#252930] hover:text-white'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -101,7 +101,7 @@ export const NavDrawer: React.FC<NavDrawerProps> = ({
           })}
         </nav>
 
-        <div className="pt-3 mt-2 border-t border-[#292929] text-[11.5px] text-[#A8A8A8]">
+        <div className="pt-3 mt-2 border-t border-[#31363F] text-[11.5px] text-[#9AA0A6]">
           Pult / Klaviatura: Oxlar · Enter · Esc · M (Menyu)
         </div>
       </div>

@@ -223,7 +223,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
   ];
 
   return (
-    <div className="relative h-full w-full bg-[#050505] text-white overflow-hidden flex">
+    <div className="relative h-full w-full bg-[#121417] text-white overflow-hidden flex">
       {/* Hidden local/USB file input */}
       <input
         ref={fileInputRef}
@@ -254,7 +254,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
 
       {/* Centered-right dark modal matching Image 05 */}
       <div className="flex-1 flex items-center justify-center pr-10 pl-4 py-6">
-        <div className="w-full max-w-[650px] bg-[#0e0e0e] border border-[#292929] rounded-[10px] p-8 shadow-2xl">
+        <div className="w-full max-w-[650px] bg-[#0e0e0e] border border-[#31363F] rounded-[10px] p-8 shadow-2xl">
           <h1 className="text-[26px] font-semibold text-white mb-6">
             {step === 'choose'
               ? 'Yeni Playlist əlavə et'
@@ -278,8 +278,8 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
                       onDoubleClick={handleContinue}
                       className={`w-full h-[66px] flex items-center gap-5 px-5 rounded-[8px] text-[21px] font-medium transition-colors text-left ${
                         active
-                          ? 'bg-[#0878F9] text-white'
-                          : 'bg-transparent text-[#E5E5E5] hover:bg-[#171717]'
+                          ? 'bg-[#E8EAED] text-[#121417]'
+                          : 'bg-transparent text-[#E5E5E5] hover:bg-[#252930]'
                       }`}
                     >
                       <Icon className="w-7 h-7 shrink-0" />
@@ -301,7 +301,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
                   type="button"
                   data-tv-focusable="true"
                   onClick={() => onNavigate('playlists')}
-                  className="px-6 h-[52px] rounded-[6px] bg-transparent hover:bg-[#171717] text-[#E5E5E5] text-[19px] font-medium"
+                  className="px-6 h-[52px] rounded-[6px] bg-transparent hover:bg-[#252930] text-[#E5E5E5] text-[19px] font-medium"
                 >
                   Ləğv et
                 </button>
@@ -309,7 +309,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
                   type="button"
                   data-tv-focusable="true"
                   onClick={handleContinue}
-                  className="px-8 h-[52px] rounded-[6px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[19px] font-semibold"
+                  className="px-8 h-[52px] rounded-[6px] bg-[#E8EAED] hover:bg-[#2D323B] text-white text-[19px] font-semibold"
                 >
                   Davam et
                 </button>
@@ -320,7 +320,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
           {step === 'url_form' && (
             <div className="space-y-4">
               <div>
-                <label className="block text-[12.5px] text-[#A8A8A8] mb-1.5">
+                <label className="block text-[12.5px] text-[#9AA0A6] mb-1.5">
                   Playlist adı (ixtiyari)
                 </label>
                 <input
@@ -328,25 +328,25 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
                   value={playlistName}
                   onChange={(e) => setPlaylistName(e.target.value)}
                   placeholder="Məs: Ev IPTV"
-                  className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-[14px] text-white placeholder-[#666] outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#252930] border border-[#31363F] focus:border-[#E8EAED] text-[14px] text-white placeholder-[#666] outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-[12.5px] text-[#A8A8A8] mb-1.5">M3U / M3U8 URL</label>
+                <label className="block text-[12.5px] text-[#9AA0A6] mb-1.5">M3U / M3U8 URL</label>
                 <div className="flex gap-2">
                   <input
                     type="url"
                     value={m3uUrl}
                     onChange={(e) => setM3uUrl(e.target.value)}
                     placeholder="https://example.com/playlist.m3u8"
-                    className="flex-1 px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-[14px] text-white placeholder-[#666] outline-none font-mono"
+                    className="flex-1 px-3.5 py-2.5 rounded-[5px] bg-[#252930] border border-[#31363F] focus:border-[#E8EAED] text-[14px] text-white placeholder-[#666] outline-none font-mono"
                   />
                   <button
                     type="button"
                     data-tv-focusable="true"
                     onClick={handlePaste}
-                    className="px-3 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] hover:border-[#0878F9] text-[#E5E5E5] text-[13px] inline-flex items-center gap-1.5 shrink-0"
+                    className="px-3 py-2.5 rounded-[5px] bg-[#252930] border border-[#31363F] hover:border-[#E8EAED] text-[#E5E5E5] text-[13px] inline-flex items-center gap-1.5 shrink-0"
                     title="Panodan yapışdır"
                   >
                     <ClipboardPaste className="w-4 h-4" />
@@ -356,7 +356,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
               </div>
 
               {progressText && (
-                <div className="flex items-center gap-2 text-[13px] text-[#0878F9]">
+                <div className="flex items-center gap-2 text-[13px] text-[#E8EAED]">
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                   <span>{progressText}</span>
                 </div>
@@ -382,7 +382,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
                   data-tv-focusable="true"
                   onClick={handleTestConnection}
                   disabled={testing || busy}
-                  className="px-4 py-2 rounded-[5px] bg-[#171717] border border-[#292929] hover:border-[#0878F9] text-[#E5E5E5] text-[13px] font-medium disabled:opacity-50"
+                  className="px-4 py-2 rounded-[5px] bg-[#252930] border border-[#31363F] hover:border-[#E8EAED] text-[#E5E5E5] text-[13px] font-medium disabled:opacity-50"
                 >
                   {testing ? 'Yoxlanılır...' : 'Bağlantını yoxla'}
                 </button>
@@ -392,7 +392,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
                     type="button"
                     data-tv-focusable="true"
                     onClick={() => setStep('choose')}
-                    className="px-4 py-2 rounded-[5px] hover:bg-[#171717] text-[#E5E5E5] text-[14px] font-medium"
+                    className="px-4 py-2 rounded-[5px] hover:bg-[#252930] text-[#E5E5E5] text-[14px] font-medium"
                   >
                     Geri
                   </button>
@@ -401,7 +401,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
                     data-tv-focusable="true"
                     onClick={handleDownloadAndImport}
                     disabled={busy}
-                    className="px-5 py-2 rounded-[5px] bg-[#0878F9] hover:bg-[#1a84ff] disabled:opacity-50 text-white text-[14px] font-semibold"
+                    className="px-5 py-2 rounded-[5px] bg-[#E8EAED] hover:bg-[#2D323B] disabled:opacity-50 text-white text-[14px] font-semibold"
                   >
                     {busy ? 'Yüklənir...' : 'Əlavə et'}
                   </button>
@@ -418,7 +418,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
               <p className="text-[13.5px] text-[#C8C8C8] max-w-sm">
                 Telefonunuzun kamerası ilə kodu skan edərək playlist idxal səhifəsini aça və ya M3U faylını birbaşa buradan seçə bilərsiniz.
               </p>
-              <code className="px-3 py-1.5 rounded bg-[#171717] border border-[#292929] text-[12px] text-[#A8A8A8] font-mono max-w-full truncate">
+              <code className="px-3 py-1.5 rounded bg-[#252930] border border-[#31363F] text-[12px] text-[#9AA0A6] font-mono max-w-full truncate">
                 {importShareUrl}
               </code>
               <div className="w-full pt-2 flex items-center justify-end gap-3">
@@ -426,7 +426,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
                   type="button"
                   data-tv-focusable="true"
                   onClick={() => setStep('choose')}
-                  className="px-4 py-2 rounded-[5px] hover:bg-[#171717] text-[#E5E5E5] text-[14px] font-medium"
+                  className="px-4 py-2 rounded-[5px] hover:bg-[#252930] text-[#E5E5E5] text-[14px] font-medium"
                 >
                   Geri
                 </button>
@@ -434,7 +434,7 @@ export const AddPlaylistScreen: React.FC<AddPlaylistScreenProps> = ({
                   type="button"
                   data-tv-focusable="true"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-5 py-2 rounded-[5px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[14px] font-semibold"
+                  className="px-5 py-2 rounded-[5px] bg-[#E8EAED] hover:bg-[#2D323B] text-white text-[14px] font-semibold"
                 >
                   Lokal fayl seç
                 </button>

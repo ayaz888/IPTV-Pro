@@ -164,11 +164,13 @@ export const VideoPlayerEngine: React.FC<VideoPlayerEngineProps> = ({
       onError?.(msg);
     };
 
-    video.addEventListener('playing', handlePlaying);
-    video.addEventListener('timeupdate', () => {
+    const handleTimeUpdate = () => {
       if (hlsRef.current) reportCaps(hlsRef.current, 'hls.js');
       else reportCaps(null, 'native');
-    });
+    };
+
+    video.addEventListener('playing', handlePlaying);
+    video.addEventListener('timeupdate', handleTimeUpdate);
     video.addEventListener('error', handleNativeError);
 
     if (isHls && Hls.isSupported()) {
@@ -216,12 +218,16 @@ export const VideoPlayerEngine: React.FC<VideoPlayerEngineProps> = ({
 
     return () => {
       video.removeEventListener('playing', handlePlaying);
+      video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('error', handleNativeError);
+      video.pause();
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
         onHlsInstance?.(null);
       }
+      video.removeAttribute('src');
+      video.load();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streamUrl, retryToken]);
@@ -236,14 +242,14 @@ export const VideoPlayerEngine: React.FC<VideoPlayerEngineProps> = ({
         <div
           className={`${
             compact ? 'w-10 h-10 mb-2' : 'w-12 h-12 mb-3'
-          } rounded-[6px] bg-[#171717] border border-[#292929] flex items-center justify-center`}
+          } rounded-[6px] bg-[#252930] border border-[#31363F] flex items-center justify-center`}
         >
-          <Tv className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-[#A8A8A8]`} />
+          <Tv className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-[#9AA0A6]`} />
         </div>
         <p className={`${compact ? 'text-[14px]' : 'text-[16px]'} font-semibold text-white`}>
           {title || 'Canlı yayım seçilməyib'}
         </p>
-        <p className="text-[12.5px] text-[#A8A8A8] mt-1 max-w-sm">
+        <p className="text-[12.5px] text-[#9AA0A6] mt-1 max-w-sm">
           Bu kanal üçün yayım ünvanı əlavə edilməyib. Real M3U playlist və ya Xtream Codes hesabı qoşun.
         </p>
         {onAddPlaylist && (
@@ -256,7 +262,7 @@ export const VideoPlayerEngine: React.FC<VideoPlayerEngineProps> = ({
             }}
             className={`${
               compact ? 'mt-3' : 'mt-4'
-            } inline-flex items-center gap-2 px-4 py-1.5 rounded-[5px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[13px] font-medium transition-colors whitespace-nowrap`}
+            } inline-flex items-center gap-2 px-4 py-1.5 rounded-[5px] bg-[#E8EAED] hover:bg-[#2D323B] text-white text-[13px] font-medium transition-colors whitespace-nowrap`}
           >
             <Plus className="w-4 h-4" />
             Playlist əlavə et
@@ -277,7 +283,7 @@ export const VideoPlayerEngine: React.FC<VideoPlayerEngineProps> = ({
       {loading && !errorMsg && (
         <div className="absolute inset-0 bg-black/55 flex items-center justify-center">
           <div className="flex items-center gap-2.5 text-[13px] text-white">
-            <RefreshCw className="w-4 h-4 animate-spin text-[#0878F9]" />
+            <RefreshCw className="w-4 h-4 animate-spin text-[#E8EAED]" />
             <span>Yayım yüklənir...</span>
           </div>
         </div>
@@ -290,7 +296,7 @@ export const VideoPlayerEngine: React.FC<VideoPlayerEngineProps> = ({
             type="button"
             data-tv-focusable="true"
             onClick={() => setRetryToken((t) => t + 1)}
-            className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[5px] bg-[#0878F9] text-white text-[12.5px] font-medium hover:bg-[#1a84ff] transition-colors"
+            className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[5px] bg-[#E8EAED] text-[#121417] text-[12.5px] font-medium hover:bg-[#2D323B] transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Yenidən cəhd et

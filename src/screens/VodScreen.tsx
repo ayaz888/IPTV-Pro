@@ -18,8 +18,8 @@ interface VodScreenProps {
 
 /**
  * Image 11 exact layout:
- * - Left #080808 sidebar with logo + 8 categories only (Kino highlighted in #0878F9)
- * - Right pure #050505 content:
+ * - Left #16181C sidebar with logo + 8 categories only (Kino highlighted in #E8EAED)
+ * - Right pure #121417 content:
  *   - Top-right Search + Settings + Menu icons only
  *   - "Filmlər" heading directly above exact 5-column vertical poster grid (centered titles below posters)
  */
@@ -51,7 +51,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
   }, [vodItems, query]);
 
   return (
-    <div className="flex h-full w-full bg-[#050505] text-white overflow-hidden">
+    <div className="flex h-full w-full bg-[#121417] text-white overflow-hidden">
       <Sidebar
         activeCategory={activeCategory}
         activeScreen="vod"
@@ -59,15 +59,15 @@ export const VodScreen: React.FC<VodScreenProps> = ({
         onNavigate={onNavigate}
       />
 
-      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#050505] overflow-y-auto px-7 pt-5 pb-8">
+      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#121417] overflow-y-auto px-7 pt-5 pb-8">
         {/* Top row matching Image 11 */}
         <div className="flex items-center justify-between gap-4 mb-5 shrink-0">
           <h1 className="text-[28px] font-semibold text-white">Filmlər</h1>
 
           <div className="flex items-center gap-2.5">
             {searchOpen ? (
-              <div className="flex items-center gap-2 bg-[#111111] border border-[#0878F9] rounded-[5px] px-2.5 py-1 w-[220px]">
-                <Search className="w-4 h-4 text-[#A8A8A8] shrink-0" />
+              <div className="flex items-center gap-2 bg-[#1A1D21] border border-[#E8EAED] rounded-[5px] px-2.5 py-1 w-[220px]">
+                <Search className="w-4 h-4 text-[#9AA0A6] shrink-0" />
                 <input
                   autoFocus
                   type="text"
@@ -82,7 +82,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
                     setQuery('');
                     setSearchOpen(false);
                   }}
-                  className="text-[#A8A8A8] hover:text-white"
+                  className="text-[#9AA0A6] hover:text-white"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -92,7 +92,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => setSearchOpen(true)}
-                className="p-2 rounded-[5px] text-white hover:bg-[#171717]"
+                className="p-2 rounded-[5px] text-white hover:bg-[#252930]"
                 aria-label="Axtarış"
               >
                 <Search className="w-7 h-7" />
@@ -102,7 +102,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => onNavigate('settings')}
-              className="p-2 rounded-[5px] text-white hover:bg-[#171717]"
+              className="p-2 rounded-[5px] text-white hover:bg-[#252930]"
               aria-label="Parametrlər"
             >
               <Settings className="w-7 h-7" />
@@ -111,7 +111,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={onOpenMenu}
-              className="p-2 rounded-[5px] text-[#A8A8A8] hover:text-white hover:bg-[#171717]"
+              className="p-2 rounded-[5px] text-[#9AA0A6] hover:text-white hover:bg-[#252930]"
               aria-label="Bütün ekranlar"
             >
               <Menu className="w-5 h-5" />
@@ -132,7 +132,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
                 className="group flex flex-col focus-visible:outline-none text-center"
               >
                 <div
-                  className="relative w-full aspect-[2/3] rounded-[8px] overflow-hidden border border-[#292929] group-hover:border-[#0878F9] group-focus-visible:border-[#0878F9] transition-colors flex flex-col items-center justify-center p-4"
+                  className="relative w-full aspect-[2/3] rounded-[8px] overflow-hidden border border-[#31363F] group-hover:border-[#E8EAED] group-focus-visible:border-[#E8EAED] transition-colors flex flex-col items-center justify-center p-4"
                   style={{ backgroundColor: item.posterPalette[0] }}
                 >
                   {item.posterUrl && (
@@ -149,7 +149,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
                   {saved && (
-                    <Bookmark className="w-5 h-5 text-[#0878F9] fill-current absolute top-3 right-3 z-10" />
+                    <Bookmark className="w-5 h-5 text-[#E8EAED] fill-current absolute top-3 right-3 z-10" />
                   )}
                   {!item.posterUrl && (
                     <span className="relative z-10 text-[12px] uppercase tracking-wider text-white/55 font-medium">
@@ -167,17 +167,17 @@ export const VodScreen: React.FC<VodScreenProps> = ({
 
         {/* Configured source links tucked cleanly below the fold */}
         <section className="mt-10 pt-5 border-t border-[#1f1f1f]">
-          <h2 className="text-[14px] font-medium text-[#A8A8A8] mb-3">
+          <h2 className="text-[14px] font-medium text-[#9AA0A6] mb-3">
             Film və serial mənbələri
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {vodSources.map((src) => (
               <div
                 key={src.id}
-                className="px-4 py-3 rounded-[6px] bg-[#0e0e0e] border border-[#292929] flex items-center justify-between gap-2"
+                className="px-4 py-3 rounded-[6px] bg-[#0e0e0e] border border-[#31363F] flex items-center justify-between gap-2"
               >
                 <span className="text-[13.5px] font-medium text-white">{src.name}</span>
-                <span className="text-[12px] text-[#A8A8A8]">
+                <span className="text-[12px] text-[#9AA0A6]">
                   {src.configured && src.url ? 'Aktiv' : 'Təyin edilməyib'}
                 </span>
               </div>
@@ -188,11 +188,11 @@ export const VodScreen: React.FC<VodScreenProps> = ({
 
       {selectedItem && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-[600px] max-h-[85vh] bg-[#111111] border border-[#292929] rounded-[8px] overflow-hidden flex flex-col">
-            <div className="px-6 py-5 border-b border-[#292929] flex items-start justify-between gap-4 bg-[#0a0a0a]">
+          <div className="w-full max-w-[600px] max-h-[85vh] bg-[#1A1D21] border border-[#31363F] rounded-[8px] overflow-hidden flex flex-col">
+            <div className="px-6 py-5 border-b border-[#31363F] flex items-start justify-between gap-4 bg-[#0a0a0a]">
               <div>
                 <h3 className="text-[22px] font-bold text-white">{selectedItem.title}</h3>
-                <p className="text-[13px] text-[#A8A8A8] mt-1">
+                <p className="text-[13px] text-[#9AA0A6] mt-1">
                   {selectedItem.type === 'series' ? 'Serial' : 'Film'}
                   {selectedItem.year ? ` · ${selectedItem.year}` : ''}
                   {selectedItem.duration ? ` · ${selectedItem.duration}` : ''}
@@ -201,7 +201,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedItem(null)}
-                className="p-1.5 rounded hover:bg-[#171717] text-[#E5E5E5]"
+                className="p-1.5 rounded hover:bg-[#252930] text-[#E5E5E5]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -219,7 +219,7 @@ export const VodScreen: React.FC<VodScreenProps> = ({
                       onNavigate('xtream');
                     }
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[5px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[14px] font-semibold"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[5px] bg-[#E8EAED] hover:bg-[#2D323B] text-white text-[14px] font-semibold"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   {selectedItem.streamUrl ? 'İzlə' : 'Xtream qoş'}
@@ -227,11 +227,11 @@ export const VodScreen: React.FC<VodScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleWatchlist(selectedItem.id)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] text-white text-[14px]"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[5px] bg-[#252930] border border-[#31363F] text-white text-[14px]"
                 >
                   <Bookmark
                     className={`w-4 h-4 ${
-                      watchSet.has(selectedItem.id) ? 'text-[#0878F9] fill-current' : ''
+                      watchSet.has(selectedItem.id) ? 'text-[#E8EAED] fill-current' : ''
                     }`}
                   />
                   {watchSet.has(selectedItem.id) ? 'Siyahıdadır' : 'Siyahıya əlavə et'}
@@ -244,12 +244,12 @@ export const VodScreen: React.FC<VodScreenProps> = ({
 
       {playingStreamUrl && (
         <div className="fixed inset-0 bg-black z-50 flex flex-col">
-          <div className="px-5 py-3 bg-[#080808] border-b border-[#292929] flex items-center justify-between">
+          <div className="px-5 py-3 bg-[#16181C] border-b border-[#31363F] flex items-center justify-between">
             <span className="text-[15px] font-semibold text-white">{playingTitle}</span>
             <button
               type="button"
               onClick={() => setPlayingStreamUrl(null)}
-              className="px-4 py-1.5 rounded-[5px] bg-[#171717] border border-[#292929] text-white text-[13px]"
+              className="px-4 py-1.5 rounded-[5px] bg-[#252930] border border-[#31363F] text-white text-[13px]"
             >
               Bağla
             </button>
