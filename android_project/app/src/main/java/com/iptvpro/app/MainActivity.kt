@@ -113,6 +113,40 @@ private fun IptvProHome() {
         addStep = 0
     }
 
+    fun addAzerbaijanChannels() {
+        scope.launch {
+            loading = true
+            status = "Azərbaycan kanalları yüklənir..."
+            try {
+                val source = "https://iptv-org.github.io/iptv/countries/az.m3u"
+                val body = withContext(Dispatchers.IO) {
+                    URL(source).openConnection().apply {
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        setRequestProperty("User-Agent", "IPTVPro/1.0 AndroidTV")
+                    }.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+                }
+                val tagged = body.lineSequence().joinToString("\\n") { line ->
+                    if (line.trimStart().startsWith("#EXTINF", true) &&
+                        !line.contains("group-title=", true)
+                    ) line.replaceFirst("#EXTINF:", "#EXTINF:-1 group-title=\\\"Azərbaycan\\\" ")
+                    else line
+                }
+                val parsed = M3uParser.parse(tagged)
+                if (parsed.isEmpty()) {
+                    status = "Azərbaycan playlistindən kanal tapılmadı"
+                } else {
+                    acceptPlaylist(tagged, "Azərbaycan kanalları")
+                    status = "${parsed.size} Azərbaycan kanalı əlavə edildi"
+                }
+            } catch (e: Exception) {
+                status = "Azərbaycan kanalları yüklənmədi: ${e.localizedMessage ?: "internet bağlantısını yoxlayın"}"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -292,6 +326,12 @@ private fun IptvProHome() {
                         }
                         if (addStep == 0) {
                             Text("M3U playlist ünvanını daxil edin və ya cihazdan fayl seçin.", color = Muted, fontSize = 14.sp)
+                            FocusAction(
+                                if (loading) "Azərbaycan kanalları yüklənir..." else "🇦🇿 Azərbaycan kanallarını əlavə et",
+                                enabled = !loading,
+                                onClick = { addAzerbaijanChannels() }
+                            )
+                            Text("Açıq yayımlar iptv-org siyahısından alınır; bəzi kanallar region məhdudiyyətinə görə açılmaya bilər.", color = Muted, fontSize = 11.sp)
                             if (sourceMode == "URL") {
                                 Text("Playlist URL", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 TextFieldLine(playlistUrl, { playlistUrl = it }, "http:// və ya https://")
