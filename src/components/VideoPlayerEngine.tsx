@@ -164,11 +164,13 @@ export const VideoPlayerEngine: React.FC<VideoPlayerEngineProps> = ({
       onError?.(msg);
     };
 
-    video.addEventListener('playing', handlePlaying);
-    video.addEventListener('timeupdate', () => {
+    const handleTimeUpdate = () => {
       if (hlsRef.current) reportCaps(hlsRef.current, 'hls.js');
       else reportCaps(null, 'native');
-    });
+    };
+
+    video.addEventListener('playing', handlePlaying);
+    video.addEventListener('timeupdate', handleTimeUpdate);
     video.addEventListener('error', handleNativeError);
 
     if (isHls && Hls.isSupported()) {
@@ -216,12 +218,16 @@ export const VideoPlayerEngine: React.FC<VideoPlayerEngineProps> = ({
 
     return () => {
       video.removeEventListener('playing', handlePlaying);
+      video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('error', handleNativeError);
+      video.pause();
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
         onHlsInstance?.(null);
       }
+      video.removeAttribute('src');
+      video.load();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streamUrl, retryToken]);
