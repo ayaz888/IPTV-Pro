@@ -75,6 +75,17 @@ export const SAMPLE_PLAYLISTS: Playlist[] = [
     isSample: true,
   },
   {
+    id: 'iptv_org_az',
+    name: 'Azərbaycan — Açıq kanallar (iptv-org)',
+    type: 'm3u_url',
+    url: 'https://iptv-org.github.io/iptv/streams/az.m3u',
+    enabled: true,
+    channelCount: 0,
+    lastUpdated: null,
+    autoRefreshHours: 24,
+    lastError: null,
+  },
+  {
     id: 'iptv_org_ru',
     name: 'Rusiya — Açıq kanallar (iptv-org)',
     type: 'm3u_url',
