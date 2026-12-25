@@ -300,8 +300,34 @@ private fun IptvProHome() {
                     }
                     Spacer(Modifier.height(12.dp))
                     Text("Əlavə edilmiş playlistlər", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    if (savedPlaylistNames.isEmpty()) Text("Hələ yadda saxlanmış playlist yoxdur.", color = Muted, fontSize = 13.sp)
-                    else savedPlaylistNames.forEach { Text("•  $it", color = Color.White, fontSize = 14.sp) }
+                    if (savedPlaylistNames.isEmpty()) {
+                        Text("Hələ yadda saxlanmış playlist yoxdur.", color = Muted, fontSize = 13.sp)
+                    } else {
+                        savedPlaylistNames.forEach { savedName ->
+                            Row(
+                                Modifier.fillMaxWidth().background(PanelBlack, RoundedCornerShape(9.dp)).padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(savedName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Yadda saxlanmış M3U playlist", color = Muted, fontSize = 11.sp)
+                                }
+                                FocusAction("Aç", onClick = {
+                                    val key = prefs.all.keys.firstOrNull { it.startsWith("playlist_") && !it.endsWith("_name") && prefs.getString("${it}_name", null) == savedName }
+                                    val savedText = key?.let { prefs.getString(it, null) }
+                                    if (!savedText.isNullOrBlank()) acceptPlaylist(savedText, savedName)
+                                })
+                                FocusAction("Sil", onClick = {
+                                    val key = prefs.all.keys.firstOrNull { it.startsWith("playlist_") && !it.endsWith("_name") && prefs.getString("${it}_name", null) == savedName }
+                                    if (key != null) prefs.edit().remove(key).remove("${key}_name").apply()
+                                    savedPlaylistNames = prefs.all.keys.filter { it.startsWith("playlist_") && !it.endsWith("_name") }
+                                        .mapNotNull { prefs.getString("${it}_name", null) }
+                                    status = "Playlist silindi"
+                                })
+                            }
+                        }
+                    }
                 }
                 8 -> Placeholder("TV Bələdçisi / EPG\nXMLTV ünvanı Parametrlər bölməsində əlavə edildikdən sonra proqram cədvəli burada görünəcək.")
                 10 -> Placeholder("Xtream Codes\nServer URL, istifadəçi adı və şifrə ilə giriş modulu növbəti inteqrasiya mərhələsində aktiv ediləcək.")
