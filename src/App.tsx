@@ -8,7 +8,7 @@ import type {
   StreamProbeResult,
 } from './types/iptv';
 import { createInitialState, loadStoredState, saveStoredState } from './lib/storage';
-import { parseM3uPlaylist, parseXmltv } from './lib/parsers';
+import { normalizeGroupName, parseM3uPlaylist, parseXmltv } from './lib/parsers';
 import { loadXtreamChannels } from './lib/xtream';
 import {
   isTypingTarget,
@@ -357,6 +357,89 @@ export default function App() {
     return res.text();
   };
 
+  // Load the three public country playlists as one combined starter package.
+  const loadDefaultCountryPack = async (playlistId: string): Promise<Channel[]> => {
+    const countries = [
+      { code: 'az', label: 'Azərbaycan' },
+      { code: 'tr', label: 'Türkiyə' },
+      { code: 'ru', label: 'Rusiya' },
+    ];
+    const existing = state.channelsByPlaylist[playlistId] || [];
+    const results = await Promise.all(
+      countries.map(async (country) => {
+        try {
+          const url = `https://iptv-org.github.io/iptv/countries/${country.code}.m3u`;
+          const content = await fetchRemoteText(url);
+          const parsed = parseM3uPlaylist(content, playlistId, { defaultGroup: country.label });
+          if (!parsed.channels.length) throw new Error('Pleylist boşdur');
+          return parsed.channels.map((channel) => ({
+            ...channel,
+            group: normalizeGroupName(channel.group, country.label),
+          }));
+        } catch {
+          // Keep the known starter entries for a country if its public source is temporarily unavailable.
+          return existing.filter((channel) =>
+            normalizeGroupName(channel.group) === country.label && Boolean(channel.url)
+          );
+        }
+      })
+    );
+    const unique = new Map<string, Channel>();
+    for (const channel of results.flat()) {
+      const key = `${channel.name.trim().toLocaleLowerCase()}|${channel.url.trim()}`;
+      if (!unique.has(key)) unique.set(key, channel);
+    }
+    const combined = Array.from(unique.values()).map((channel, index) => ({
+      ...channel,
+      number: index + 1,
+      playlistId,
+    }));
+    if (!combined.length) {
+      throw new Error('Azərbaycan, Türkiyə və Rusiya pleylistlərini yükləmək mümkün olmadı.');
+    }
+    return combined;
+  };
+
+  // Automatically expand the old 22-channel starter pack on first launch after this update.
+  useEffect(() => {
+    const starter = state.playlists.find((playlist) => playlist.id === 'builtin_az_tr_ru');
+    const current = state.channelsByPlaylist['builtin_az_tr_ru'] || [];
+    if (!starter || starter.type !== 'builtin' || current.length > 22) return;
+
+    let cancelled = false;
+    void loadDefaultCountryPack(starter.id).then((channels) => {
+      if (cancelled) return;
+      setState((prev) => ({
+        ...prev,
+        playlists: prev.playlists.map((playlist) =>
+          playlist.id === starter.id
+            ? {
+                ...playlist,
+                sourceUrl: undefined,
+                channelCount: channels.length,
+                lastUpdated: new Date().toISOString(),
+                lastError: null,
+              }
+            : playlist
+        ),
+        channelsByPlaylist: {
+          ...prev.channelsByPlaylist,
+          [starter.id]: channels,
+        },
+      }));
+      showToast(`Ölkə pleylistləri yeniləndi: ${channels.length} kanal.`);
+    }).catch((error) => {
+      if (cancelled) return;
+      const message = error instanceof Error ? error.message : 'Kanal paketi yüklənmədi.';
+      showToast(message, 'error');
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Run once for the persisted starter package; do not reload over user edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Playlist Management Actions
   const handleImportUrl = async (name: string, url: string, defaultGroup?: string) => {
     const content = await fetchRemoteText(url);
@@ -457,7 +540,9 @@ export default function App() {
     if (!pl) return;
     try {
       let nextChannels: Channel[] = [];
-      if (pl.type === 'xtream' && pl.xtreamHost && pl.xtreamUser && pl.xtreamPass) {
+      if (pl.id === 'builtin_az_tr_ru') {
+        nextChannels = await loadDefaultCountryPack(pl.id);
+      } else if (pl.type === 'xtream' && pl.xtreamHost && pl.xtreamUser && pl.xtreamPass) {
         const res = await loadXtreamChannels(
           {
             host: pl.xtreamHost,
