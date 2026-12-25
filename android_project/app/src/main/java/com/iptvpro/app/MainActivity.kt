@@ -59,10 +59,12 @@ class MainActivity : ComponentActivity() {
 private fun IptvProHome() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sections = listOf("Bütün kanallar", "Kino", "Xəbərlər", "İdman", "Musiqi", "Cizgi filmləri", "Əyləncə", "Digər kanallar", "TV Bələdçisi", "Playlistlər", "Xtream Codes", "Yazılar", "Multiview", "Parametrlər")
+    val sections = listOf("Bütün kanallar", "Seçilmişlər", "Kino", "Xəbərlər", "İdman", "Musiqi", "Cizgi filmləri", "Əyləncə", "Digər kanallar", "TV Bələdçisi", "Playlistlər", "Xtream Codes", "Yazılar", "Multiview", "Parametrlər")
     var selectedSection by remember { mutableIntStateOf(0) }
     var channels by remember { mutableStateOf(emptyList<TvChannel>()) }
     var selectedChannel by remember { mutableStateOf<TvChannel?>(null) }
+    var browsingChannel by remember { mutableStateOf<TvChannel?>(null) }
+    var favoriteIds by remember { mutableStateOf(emptySet<String>()) }
     var search by remember { mutableStateOf("") }
     var playlistUrl by remember { mutableStateOf("") }
     var playlistName by remember { mutableStateOf("Mənim playlistim") }
@@ -97,6 +99,7 @@ private fun IptvProHome() {
             .mapNotNull { prefs.getString("${it}_name", null) }
         channels = parsed
         selectedChannel = parsed.firstOrNull()
+        browsingChannel = selectedChannel
         groupFilter = "Hamısı"
         search = ""
         status = "${parsed.size} kanal uğurla əlavə edildi"
@@ -132,6 +135,7 @@ private fun IptvProHome() {
 
     LaunchedEffect(Unit) {
         epgUrl = prefs.getString("epg_url", "") ?: ""
+        favoriteIds = prefs.getStringSet("favorite_channel_ids", emptySet())?.toSet() ?: emptySet()
         val saved = prefs.getString("last_m3u", null)
         val lastName = prefs.getString("last_playlist_name", "Mənim playlistim") ?: "Mənim playlistim"
         if (!saved.isNullOrBlank()) {
@@ -146,11 +150,15 @@ private fun IptvProHome() {
 
     val groups = remember(channels) { listOf("Hamısı") + channels.map { it.group }.filter { it.isNotBlank() }.distinct().sorted() }
     val categoryTerms = listOf("all", "kino|film|movie|cinema", "xəbər|xeber|news", "idman|sport", "musiqi|music", "cizgi|cartoon|animation", "əyləncə|eylence|entertainment", "digər|other")
-    val visibleChannels = remember(channels, search, groupFilter, selectedSection) {
+    val visibleChannels = remember(channels, search, groupFilter, selectedSection, favoriteIds) {
         channels.filter { channel ->
-            val categoryMatch = if (selectedSection == 0 || selectedSection >= 8) true else {
-                val terms = categoryTerms.getOrNull(selectedSection)?.split("|") ?: emptyList()
-                terms.any { term -> channel.group.contains(term, true) || channel.name.contains(term, true) }
+            val categoryMatch = when (selectedSection) {
+                1 -> channel.id in favoriteIds
+                0, in 9..14 -> true
+                else -> {
+                    val terms = categoryTerms.getOrNull(selectedSection - 1)?.split("|") ?: emptyList()
+                    terms.any { term -> channel.group.contains(term, true) || channel.name.contains(term, true) }
+                }
             }
             categoryMatch && (groupFilter == "Hamısı" || channel.group == groupFilter) &&
                 (search.isBlank() || channel.name.contains(search, true) || channel.group.contains(search, true))
@@ -193,7 +201,7 @@ private fun IptvProHome() {
             }
             Spacer(Modifier.height(13.dp))
             when (selectedSection) {
-                in 0..7 -> {
+                in 0..8 -> {
                     if (channels.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -219,10 +227,19 @@ private fun IptvProHome() {
                                     Text("${visibleChannels.size}", color = Muted, fontSize = 11.sp)
                                 }
                                 Spacer(Modifier.height(5.dp))
-                                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                                     items(visibleChannels, key = { it.id }) { channel ->
                                         val active = selectedChannel?.id == channel.id
-                                        FocusChannelItem(channel.name, channel.group, active) { selectedChannel = channel }
+                                        FocusChannelItem(
+                                            channel.name,
+                                            channel.group,
+                                            active,
+                                            onFocus = { browsingChannel = channel },
+                                            onClick = {
+                                                selectedChannel = channel
+                                                browsingChannel = channel
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -237,7 +254,18 @@ private fun IptvProHome() {
                                         Text(selectedChannel?.name ?: "Canlı yayım", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                         Text(selectedChannel?.group ?: "Kanal qrupu", color = Muted, fontSize = 12.sp)
                                     }
-                                    FocusAction("⛶ Tam ekran", onClick = { playerExpanded = true })
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        FocusAction(
+                                            if (selectedChannel?.id in favoriteIds) "★ Seçilmişlərdə" else "☆ Seçilmişlərə əlavə et",
+                                            onClick = {
+                                                selectedChannel?.let { channel ->
+                                                    favoriteIds = if (channel.id in favoriteIds) favoriteIds - channel.id else favoriteIds + channel.id
+                                                    prefs.edit().putStringSet("favorite_channel_ids", favoriteIds).apply()
+                                                }
+                                            }
+                                        )
+                                        FocusAction("⛶ Tam ekran", onClick = { playerExpanded = true })
+                                    }
                                 }
                                 Spacer(Modifier.height(5.dp))
                                 Text("OK: kanal seç • ⛶: tam ekran", color = Muted, fontSize = 11.sp)
@@ -245,7 +273,7 @@ private fun IptvProHome() {
                         }
                     }
                 }
-                9 -> {
+                10 -> {
                     Column(Modifier.fillMaxWidth().background(PanelBlack, RoundedCornerShape(14.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text(if (addStep == 0) "Playlist əlavə et" else "Playlist məlumatları", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -385,7 +413,7 @@ private fun IptvProHome() {
                         }
                     }
                 }
-                8 -> {
+                9 -> {
                     val channel = selectedChannel
                     val now = System.currentTimeMillis()
                     val channelPrograms = epgPrograms.filter { program ->
@@ -414,10 +442,10 @@ private fun IptvProHome() {
                         }
                     }
                 }
-                10 -> Placeholder("Xtream Codes\nServer URL, istifadəçi adı və şifrə ilə giriş modulu növbəti inteqrasiya mərhələsində aktiv ediləcək.")
-                11 -> Placeholder("Yazılar\nYalnız yayım və cihaz real qeydiyyatı dəstəklədikdə yazı yaratmaq mümkün olacaq.")
-                12 -> Placeholder("Multiview\nBir neçə yayımın eyni vaxtda göstərilməsi cihazın dekoder imkanları yoxlanıldıqdan sonra aktiv ediləcək.")
-                13 -> {
+                11 -> Placeholder("Xtream Codes\nServer URL, istifadəçi adı və şifrə ilə giriş modulu növbəti inteqrasiya mərhələsində aktiv ediləcək.")
+                12 -> Placeholder("Yazılar\nYalnız yayım və cihaz real qeydiyyatı dəstəklədikdə yazı yaratmaq mümkün olacaq.")
+                13 -> Placeholder("Multiview\nBir neçə yayımın eyni vaxtda göstərilməsi cihazın dekoder imkanları yoxlanıldıqdan sonra aktiv ediləcək.")
+                14 -> {
                     Column(Modifier.fillMaxWidth().background(PanelBlack, RoundedCornerShape(14.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Parametrlər", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         Text("EPG / XMLTV", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -450,7 +478,7 @@ private fun IptvProHome() {
                             }
                         }
                         Text(epgStatus, color = Muted, fontSize = 12.sp)
-                        FocusAction("TV Bələdçisinə keç", onClick = { selectedSection = 8 })
+                        FocusAction("TV Bələdçisinə keç", onClick = { selectedSection = 9 })
                         DividerDark.let { Spacer(Modifier.fillMaxWidth().height(1.dp).background(it)) }
                         Text("Görünüş: tünd navy fon • mavi seçim • Android TV pultu üçün fokus", color = Muted, fontSize = 12.sp)
                     }
@@ -480,13 +508,23 @@ private fun FocusMenuItem(label: String, selected: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun FocusChannelItem(name: String, group: String, selected: Boolean, onClick: () -> Unit) {
+private fun FocusChannelItem(
+    name: String,
+    group: String,
+    selected: Boolean,
+    onFocus: () -> Unit = {},
+    onClick: () -> Unit
+) {
     var focused by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
             .background(if (focused) FocusWhite else if (selected) FocusBlue.copy(alpha = 0.28f) else Color(0xFF1A2635), RoundedCornerShape(8.dp))
             .border(if (focused) 1.dp else 0.dp, if (focused) FocusWhite else Color.Transparent, RoundedCornerShape(8.dp))
-            .clickable { onClick() }.onFocusChanged { focused = it.isFocused }.focusable()
+            .clickable { onClick() }.onFocusChanged {
+                val gained = it.isFocused && !focused
+                focused = it.isFocused
+                if (gained) onFocus()
+            }.focusable()
             .padding(horizontal = 11.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
