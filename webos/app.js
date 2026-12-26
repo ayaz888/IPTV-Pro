@@ -141,7 +141,7 @@
   }
   function handleKey(event) {
     var code = event.keyCode || event.which, key = event.key || '';
-    if (code === 10009 || code === 27 || key === 'Escape' || key === 'Back') {
+    if (code === 461 || code === 10009 || code === 27 || key === 'Escape' || key === 'Back') {
       event.preventDefault();
       navigate('home'); byId('sidebar').querySelector('.nav-item').focus(); return;
     }
