@@ -121,13 +121,23 @@ export function HomeScreen({
     return sortedNames.map((name) => ({ name, count: counts.get(name) || 0 }));
   }, [channels]);
 
+  const categoryGroups = useMemo(() => {
+    const order = ['Kino', 'Musiqi', 'Xəbərlər', 'İdman', 'Cizgi filmi', 'Təbiət', 'Əyləncə', 'Digər kanallar'];
+    const counts = new Map<string, number>();
+    for (const ch of channels) {
+      const category = ch.category || 'Digər kanallar';
+      counts.set(category, (counts.get(category) || 0) + 1);
+    }
+    return order.filter((name) => counts.has(name)).map((name) => ({ name, count: counts.get(name) || 0 }));
+  }, [channels]);
+
   const effectiveGroup = useMemo(() => {
     if (selectedGroup === ALL_GROUP || selectedGroup === FAV_GROUP || selectedGroup === REC_GROUP) {
       return selectedGroup;
     }
-    if (groups.some((g) => g.name === selectedGroup)) return selectedGroup;
+    if (groups.some((g) => g.name === selectedGroup) || categoryGroups.some((g) => g.name === selectedGroup)) return selectedGroup;
     return ALL_GROUP;
-  }, [selectedGroup, groups]);
+  }, [selectedGroup, groups, categoryGroups]);
 
   const filteredChannels = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -137,17 +147,17 @@ export function HomeScreen({
       if (
         effectiveGroup !== ALL_GROUP &&
         effectiveGroup !== FAV_GROUP &&
-        effectiveGroup !== REC_GROUP &&
-        normalizeGroupName(ch.group) !== effectiveGroup
+        effectiveGroup !== REC_GROUP
       ) {
-        return false;
+        const isCountryGroup = groups.some((g) => g.name === effectiveGroup);
+        if (isCountryGroup ? normalizeGroupName(ch.group) !== effectiveGroup : (ch.category || 'Digər kanallar') !== effectiveGroup) return false;
       }
       if (q && !ch.name.toLowerCase().includes(q) && !normalizeGroupName(ch.group).toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [channels, effectiveGroup, favorites, recentIds, search]);
+  }, [channels, effectiveGroup, favorites, recentIds, search, groups]);
 
   const epgMap = useMemo(() => {
     const map = new Map<string, { current?: EpgProgramme; next?: EpgProgramme }>();
@@ -252,6 +262,21 @@ export function HomeScreen({
               </span>
             </button>
           ))}
+
+          <div className="my-2 border-t border-[#31363F]" />
+          <p className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-[#6E757D]">Janrlar</p>
+          {categoryGroups.map((g) => (
+            <button
+              key={g.name}
+              type="button"
+              data-selected={effectiveGroup === g.name ? 'true' : 'false'}
+              onClick={() => setSelectedGroup(g.name)}
+              className="tv-row flex h-10 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-medium"
+            >
+              <span className="truncate">{g.name}</span>
+              <span className="font-mono-tabular text-[11px] text-[#9AA0A6]">{g.count}</span>
+            </button>
+          ))
         </div>
       </section>
 
