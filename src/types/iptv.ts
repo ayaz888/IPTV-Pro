@@ -27,6 +27,8 @@ export interface Channel {
   tvgName: string;
   logo: string;
   group: string;
+  /** Automatically inferred TV genre, independent from the country/playlist group. */
+  category?: string;
   url: string;
   referer?: string;
   userAgent?: string;
