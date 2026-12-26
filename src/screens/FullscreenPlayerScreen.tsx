@@ -407,18 +407,13 @@ export function FullscreenPlayerScreen({
         return;
       }
       if (action === 'OK') {
-        // Activate the actual rendered row so the remote OK follows the same
-        // selection path as a normal click (including WebView/Android TV remotes).
-        const focusedRow = overlayChannelRefs.current[focusedChannelIdx];
-        if (focusedRow) {
-          focusedRow.click();
-        } else {
-          const chosen = overlayChannels[focusedChannelIdx];
-          if (chosen) {
-            onSelectChannel(chosen);
-            setOverlay('none');
-            scheduleOsdHide();
-          }
+        // Select the focused channel directly. Avoid DOM .click() dispatch,
+        // which adds an unnecessary synthetic-event hop in Android WebView.
+        const chosen = overlayChannels[focusedChannelIdx];
+        if (chosen) {
+          onSelectChannel(chosen);
+          setOverlay('none');
+          scheduleOsdHide();
         }
         return;
       }
