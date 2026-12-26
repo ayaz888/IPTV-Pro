@@ -52,6 +52,27 @@ const ASPECT_LABELS: Record<AspectRatioMode, string> = {
 };
 
 const ALL_GROUPS = '__ALL__';
+const FAVORITES_GROUP = '__FAVORITES__';
+const CHANNEL_CATEGORIES = [
+  'Kino',
+  'Musiqi',
+  'Xəbərlər',
+  'İdman',
+  'Cizgi filmi',
+  'Təbiət',
+  'Digər kanallar',
+];
+
+function getChannelCategory(channel: Channel): string {
+  const value = `${channel.name} ${channel.group} ${channel.tvgId}`.toLocaleLowerCase();
+  if (/(cartoon|kids|junior|nickelodeon|disney|cizgi|multfilm|анимац|детск)/i.test(value)) return 'Cizgi filmi';
+  if (/(sport|sports|idman|futbol|football|match|arena|eurosport|bein|матч)/i.test(value)) return 'İdman';
+  if (/(news|xəbər|xeber|cnn|bbc news|euronews|al jazeera|инфо|новост)/i.test(value)) return 'Xəbərlər';
+  if (/(music|musıc|музык|muzik|mtv|vh1|clubbing|radio|hit tv)/i.test(value)) return 'Musiqi';
+  if (/(nature|wild|animal|planet|discovery|nat geo|national geographic|təbiət|heyvan|животн|природ)/i.test(value)) return 'Təbiət';
+  if (/(kino|cinema|movie|film|serial|tv1000|кино|фильм)/i.test(value)) return 'Kino';
+  return 'Digər kanallar';
+}
 
 export function FullscreenPlayerScreen({
   channels,
@@ -118,13 +139,25 @@ export function FullscreenPlayerScreen({
       if (ib !== -1) return 1;
       return a.localeCompare(b, 'az');
     });
-    return [{ id: ALL_GROUPS, label: 'Hamısı' }, ...sorted.map((g) => ({ id: g, label: g }))];
+    return [
+      { id: ALL_GROUPS, label: 'Hamısı' },
+      ...CHANNEL_CATEGORIES.map((category) => ({ id: `CATEGORY:${category}`, label: category })),
+      { id: FAVORITES_GROUP, label: 'Sevimlilər' },
+      ...sorted.map((g) => ({ id: g, label: g })),
+    ];
   }, [channels]);
 
   const overlayChannels = useMemo(() => {
     if (selectedOverlayGroup === ALL_GROUPS) return channels;
+    if (selectedOverlayGroup === FAVORITES_GROUP) {
+      return channels.filter((channel) => favorites.includes(channel.id));
+    }
+    if (selectedOverlayGroup.startsWith('CATEGORY:')) {
+      const category = selectedOverlayGroup.slice('CATEGORY:'.length);
+      return channels.filter((channel) => getChannelCategory(channel) === category);
+    }
     return channels.filter((c) => c.group === selectedOverlayGroup);
-  }, [channels, selectedOverlayGroup]);
+  }, [channels, selectedOverlayGroup, favorites]);
 
   const activeEpg = useMemo(() => {
     if (!activeChannel || !epg.programmes.length || !epg.channels.length) return null;
