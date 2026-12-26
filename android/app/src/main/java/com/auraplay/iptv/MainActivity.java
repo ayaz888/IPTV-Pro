@@ -39,6 +39,7 @@ public class MainActivity extends AppCompatActivity {
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#121417"));
+        root.setKeepScreenOn(true);
 
         PlayerView playerView = new PlayerView(this);
         root.addView(playerView, new FrameLayout.LayoutParams(
@@ -47,6 +48,7 @@ public class MainActivity extends AppCompatActivity {
         ));
 
         webView = new WebView(this);
+        webView.setKeepScreenOn(true);
         webView.setBackgroundColor(Color.TRANSPARENT);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -105,6 +107,15 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
         if (nativeOverlay != null) {
             nativeOverlay.pause();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (nativeOverlay != null) {
+            nativeOverlay.resume();
         }
     }
 
