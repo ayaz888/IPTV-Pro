@@ -84,6 +84,8 @@ public class NativePlayerOverlay {
                 .build();
 
         this.playerView.setUseController(false);
+        // Keep the display awake while the native video surface is visible.
+        this.playerView.setKeepScreenOn(true);
         this.playerView.setPlayer(player);
         this.playerView.setVisibility(View.GONE);
 
