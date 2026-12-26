@@ -317,6 +317,11 @@ export function HomeScreen({
                 {g.name} ({g.count})
               </option>
             ))}
+            {categoryGroups.map((g) => (
+              <option key={g.name} value={g.name}>
+                {g.name} ({g.count})
+              </option>
+            ))}
           </select>
         </div>
 
@@ -370,7 +375,7 @@ export function HomeScreen({
                     }
                   }}
                   onDoubleClick={() => onOpenFullscreen(ch)}
-                  className="tv-row flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left"
+                  className="tv-row [content-visibility:auto] [contain-intrinsic-size:58px] flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left"
                 >
                   <span className="font-mono-tabular w-6 shrink-0 text-right text-[11px] text-[#9AA0A6]">
                     {ch.number}
