@@ -1,0 +1,10 @@
+{
+  "id": "com.auraplay.iptv",
+  "version": "1.0.0",
+  "vendor": "AuraPlay",
+  "type": "web",
+  "main": "index.html",
+  "title": "AuraPlay IPTV",
+  "icon": "icon.png",
+  "resolution": "1920x1080"
+}
