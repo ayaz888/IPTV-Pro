@@ -141,13 +141,16 @@ export function FullscreenPlayerScreen({
     const map = new Map<string, string>();
     if (!epg.programmes.length || !epg.channels.length) return map;
     const now = Date.now();
+    const currentByEpgId = new Map<string, string>();
+    for (const programme of epg.programmes) {
+      if (programme.start <= now && programme.stop > now && !currentByEpgId.has(programme.channelId)) {
+        currentByEpgId.set(programme.channelId, programme.title);
+      }
+    }
     for (const ch of channels) {
       const epgId = matchChannelToEpgId(ch, epg.channels);
-      if (!epgId) continue;
-      const cur = epg.programmes.find(
-        (p) => p.channelId === epgId && p.start <= now && p.stop > now
-      );
-      if (cur) map.set(ch.id, cur.title);
+      const title = epgId ? currentByEpgId.get(epgId) : undefined;
+      if (title) map.set(ch.id, title);
     }
     return map;
   }, [channels, epg]);
@@ -371,11 +374,18 @@ export function FullscreenPlayerScreen({
         return;
       }
       if (action === 'OK') {
-        const chosen = overlayChannels[focusedChannelIdx];
-        if (chosen) {
-          onSelectChannel(chosen);
-          setOverlay('none');
-          scheduleOsdHide();
+        // Activate the actual rendered row so the remote OK follows the same
+        // selection path as a normal click (including WebView/Android TV remotes).
+        const focusedRow = overlayChannelRefs.current[focusedChannelIdx];
+        if (focusedRow) {
+          focusedRow.click();
+        } else {
+          const chosen = overlayChannels[focusedChannelIdx];
+          if (chosen) {
+            onSelectChannel(chosen);
+            setOverlay('none');
+            scheduleOsdHide();
+          }
         }
         return;
       }
@@ -748,6 +758,7 @@ export function FullscreenPlayerScreen({
                     data-selected={isPlaying ? 'true' : 'false'}
                     data-tv-focused={isFocused ? 'true' : 'false'}
                     onMouseEnter={() => setFocusedChannelIdx(idx)}
+                    onFocus={() => setFocusedChannelIdx(idx)}
                     onClick={() => {
                       onSelectChannel(ch);
                       setOverlay('none');
