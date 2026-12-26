@@ -276,7 +276,7 @@ export function HomeScreen({
               <span className="truncate">{g.name}</span>
               <span className="font-mono-tabular text-[11px] text-[#9AA0A6]">{g.count}</span>
             </button>
-          ))
+          ))}
         </div>
       </section>
 
