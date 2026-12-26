@@ -1,0 +1,39 @@
+name: Build AuraPlay webOS IPK
+
+on:
+  push:
+    branches: [webos-lg-lh592u]
+    paths:
+      - "webos/**"
+      - ".github/workflows/webos-ipk.yml"
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js for webOS CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: "16.20.2"
+      - name: Install LG webOS CLI
+        run: npm install --global @webos-tools/cli
+      - name: Validate app metadata
+        run: |
+          test -f webos/appinfo.json
+          test -f webos/index.html
+          test -f webos/icon.png
+          node -e "JSON.parse(require('fs').readFileSync('webos/appinfo.json','utf8')); console.log('appinfo.json OK')"
+      - name: Package IPK
+        run: |
+          mkdir -p dist
+          ares-package --no-minify -o dist webos
+          ls -lh dist/*.ipk
+      - name: Upload IPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuraPlay-webOS-IPK
+          path: dist/*.ipk
+          if-no-files-found: error
