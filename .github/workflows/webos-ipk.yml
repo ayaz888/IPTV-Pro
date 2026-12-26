@@ -26,6 +26,8 @@ jobs:
           test -f webos/index.html
           test -f webos/icon.png
           node -e "JSON.parse(require('fs').readFileSync('webos/appinfo.json','utf8')); console.log('appinfo.json OK')"
+      - name: Check legacy JavaScript syntax
+        run: node --check webos/app.js
       - name: Package IPK
         run: |
           mkdir -p dist
