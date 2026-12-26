@@ -1,110 +1,137 @@
-import React from 'react';
 import {
-  CalendarDays,
-  Clapperboard,
+  CalendarClock,
   Clock,
-  Disc,
-  Home,
-  LayoutGrid,
-  ListVideo,
-  PlaySquare,
-  PlusSquare,
-  Server,
+  FolderCog,
+  Heart,
+  List,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   Tv,
-  X,
 } from 'lucide-react';
-import { ScreenId } from '../types/iptv';
-import { AuraPlayLogo } from './AuraPlayLogo';
+import type { ScreenId } from '../types/iptv';
 
 interface NavDrawerProps {
-  open: boolean;
   activeScreen: ScreenId;
-  onClose: () => void;
-  onNavigate: (screen: ScreenId) => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  onNavigate: (screen: Exclude<ScreenId, 'player'>) => void;
+  favoriteCount: number;
+  recentCount: number;
+  playlistCount: number;
 }
 
-const ALL_SCREENS: {
-  id: ScreenId;
+interface NavItem {
+  id: Exclude<ScreenId, 'player'>;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'home', label: 'Əsas ekran', icon: Home },
-  { id: 'epg', label: 'TV Guide / EPG', icon: CalendarDays },
-  { id: 'channels', label: 'Kanal siyahısı + Mini pleyer', icon: Tv },
-  { id: 'player', label: 'Tam ekran pleyer', icon: PlaySquare },
-  { id: 'add-playlist', label: 'Playlist əlavə et', icon: PlusSquare },
-  { id: 'playlists', label: 'Playlist idarəetməsi', icon: ListVideo },
-  { id: 'xtream', label: 'Xtream Codes', icon: Server },
-  { id: 'recordings', label: 'Recording / Yazılar', icon: Disc },
-  { id: 'timeshift', label: 'Timeshift', icon: Clock },
-  { id: 'multiview', label: 'Multiview', icon: LayoutGrid },
-  { id: 'vod', label: 'Filmlər və seriallar', icon: Clapperboard },
-  { id: 'settings', label: 'Parametrlər', icon: Settings },
-];
+  icon: typeof Tv;
+  count?: number;
+}
 
-export const NavDrawer: React.FC<NavDrawerProps> = ({
-  open,
+export function NavDrawer({
   activeScreen,
-  onClose,
+  collapsed,
+  onToggleCollapse,
   onNavigate,
-}) => {
-  if (!open) return null;
+  favoriteCount,
+  recentCount,
+  playlistCount,
+}: NavDrawerProps) {
+  const items: NavItem[] = [
+    { id: 'home', label: 'Canlı TV', icon: Tv },
+    { id: 'channels', label: 'Kanal Siyahısı', icon: List },
+    { id: 'epg', label: 'TV Proqramı', icon: CalendarClock },
+    { id: 'favorites', label: 'Sevimlilər', icon: Heart, count: favoriteCount },
+    { id: 'recent', label: 'Son Baxılanlar', icon: Clock, count: recentCount },
+    { id: 'playlists', label: 'Pleylistlər', icon: FolderCog, count: playlistCount },
+    { id: 'settings', label: 'Parametrlər', icon: Settings },
+  ];
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/75 flex"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Ekranlar"
+    <aside
+      aria-label="Əsas naviqasiya"
+      className={`tv-sidebar flex h-full shrink-0 flex-col border-r border-[#31363F] bg-[#16181C] text-[#F1F3F5] transition-[width] duration-150 ${
+        collapsed ? 'w-[68px]' : 'w-[216px]'
+      }`}
     >
-      <div
-        className="w-[290px] max-w-[85vw] h-full bg-[#080808] border-r border-[#292929] flex flex-col p-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between pb-4 mb-2 border-b border-[#292929]">
-          <AuraPlayLogo size={24} />
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-[5px] hover:bg-[#171717] text-[#A8A8A8] hover:text-white"
-            aria-label="Bağla"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto space-y-1">
-          {ALL_SCREENS.map((item) => {
-            const Icon = item.icon;
-            const active = activeScreen === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => {
-                  onNavigate(item.id);
-                  onClose();
-                }}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[5px] text-[14px] font-medium transition-colors text-left ${
-                  active
-                    ? 'bg-[#0878F9] text-white'
-                    : 'text-[#D4D4D4] hover:bg-[#171717] hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="pt-3 mt-2 border-t border-[#292929] text-[11.5px] text-[#A8A8A8]">
-          Pult / Klaviatura: Oxlar · Enter · Esc · M (Menyu)
-        </div>
+      {/* Brand Header */}
+      <div className="flex h-14 items-center justify-between border-b border-[#31363F] px-3">
+        {!collapsed ? (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#4A90E2]/50 bg-[#1F2C3D] text-[#64B5F6]">
+              <Tv className="h-4 w-4" />
+            </div>
+            <span className="truncate text-[15px] font-semibold tracking-tight text-[#F1F3F5]">
+              AuraPlay
+            </span>
+          </div>
+        ) : (
+          <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-md border border-[#4A90E2]/50 bg-[#1F2C3D] text-[#64B5F6]">
+            <Tv className="h-4 w-4" />
+          </div>
+        )}
       </div>
-    </div>
+
+      {/* Navigation Items */}
+      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 py-3">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeScreen === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-selected={isActive ? 'true' : 'false'}
+              onClick={() => onNavigate(item.id)}
+              title={collapsed ? item.label : undefined}
+              className={`tv-row flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-[13.5px] font-medium whitespace-nowrap ${
+                isActive
+                  ? 'bg-[#2D323B] text-[#FFFFFF] border border-[#64B5F6]/50'
+                  : 'text-[#F1F3F5] border border-transparent'
+              }`}
+            >
+              <Icon
+                className={`h-4 w-4 shrink-0 ${
+                  isActive ? 'text-[#64B5F6]' : 'text-[#9AA0A6]'
+                }`}
+              />
+              {!collapsed && (
+                <>
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {typeof item.count === 'number' && (
+                    <span
+                      className={`font-mono-tabular shrink-0 text-[11px] ${
+                        isActive ? 'text-[#64B5F6]' : 'text-[#9AA0A6]'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Collapse Toggle */}
+      <div className="border-t border-[#31363F] p-2">
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          title={collapsed ? 'Menyunu genişləndir' : 'Menyunu yığ'}
+          className="tv-row flex h-10 w-full items-center justify-center gap-2 rounded-md px-2 text-xs font-medium text-[#9AA0A6]"
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4 shrink-0 text-[#9AA0A6]" />
+          ) : (
+            <>
+              <PanelLeftClose className="h-4 w-4 shrink-0 text-[#9AA0A6]" />
+              <span className="truncate whitespace-nowrap text-[#F1F3F5]">Menyunu yığ</span>
+            </>
+          )}
+        </button>
+      </div>
+    </aside>
   );
-};
+}

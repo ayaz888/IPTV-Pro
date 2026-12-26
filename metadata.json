@@ -1,6 +1,6 @@
 {
   "name": "AuraPlay IPTV",
-  "description": "Black-and-blue Android TV IPTV player with D-pad navigation, multi-playlist M3U/Xtream management, XMLTV EPG guide, mini-player, fullscreen playback, multiview, VOD library, recording, and timeshift.",
+  "description": "Android TV və brauzer üçün Azərbaycan yönümlü IPTV pleyeri: real HLS axın dəstəyi, TV Proqramı (EPG), pleylist idarəetməsi və pult (D-pad) naviqasiyası.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,393 +1,283 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
-  CalendarDays,
-  ChevronRight,
-  HardDrive,
-  Info,
-  ListVideo,
-  Menu,
-  Palette,
-  PlayCircle,
-  Search,
+  Activity,
+  CheckCircle2,
+  Loader2,
+  RotateCcw,
+  ShieldAlert,
+  XCircle,
 } from 'lucide-react';
-import { AppSettings, AspectRatioMode, ScreenId } from '../types/iptv';
-import { formatBytes, getApproxStorageBytes } from '../lib/storage';
+import type {
+  AppSettings,
+  AspectRatioMode,
+  Channel,
+  PlaybackEngineMode,
+  ScreenId,
+  StreamProbeResult,
+} from '../types/iptv';
+import { isNativePlayerAvailable } from '../lib/nativePlayer';
+import { normalizeGroupName } from '../lib/parsers';
 
 interface SettingsScreenProps {
   settings: AppSettings;
+  channels: Channel[];
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
-  onNavigate: (screen: ScreenId) => void;
-  onOpenMenu: () => void;
-  onExportBackup: () => void;
-  onClearAllData: () => void;
-  onRefreshEpg: (url?: string) => void;
-  clockText: string;
+  onProbeChannel: (channel: Channel) => Promise<StreamProbeResult>;
+  onResetDefaults: () => void;
 }
 
-type SettingsTab = 'playlists' | 'player' | 'appearance' | 'epg' | 'storage' | 'about';
-
-// Strictly matching Image 12 menu. NO PIN codes, NO parental controls, NO Stalker Portal.
-const SETTINGS_MENU: {
-  id: SettingsTab;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'playlists', label: 'Playlistlər', icon: ListVideo },
-  { id: 'player', label: 'Pleyer', icon: PlayCircle },
-  { id: 'appearance', label: 'Görünüş', icon: Palette },
-  { id: 'epg', label: 'EPG URL', icon: CalendarDays },
-  { id: 'storage', label: 'Yaddaş', icon: HardDrive },
-  { id: 'about', label: 'Haqqında', icon: Info },
-];
-
-/**
- * Image 12 exact layout:
- * - Left #080808 sidebar: "Parametrlər" heading + vertical items (active = solid #0878F9)
- * - Right #050505 content: "Parametrlər" left + Clock right
- * - Single flat #0e0e0e bordered list box with hairline rows, chevrons, and blue toggle switch
- */
-export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+export function SettingsScreen({
   settings,
+  channels,
   onUpdateSettings,
-  onNavigate,
-  onOpenMenu,
-  onExportBackup,
-  onClearAllData,
-  onRefreshEpg,
-  clockText,
-}) => {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('player');
-  const [epgDraft, setEpgDraft] = useState(settings.epgUrl);
-  const [confirmClear, setConfirmClear] = useState(false);
+  onProbeChannel,
+  onResetDefaults,
+}: SettingsScreenProps) {
+  const nativeAvailable = isNativePlayerAvailable();
+  const [probingAll, setProbingAll] = useState(false);
+  const [results, setResults] = useState<Record<string, StreamProbeResult>>({});
+  const [confirmReset, setConfirmReset] = useState(false);
 
-  const Toggle = ({
-    checked,
-    onChange,
-    label,
-  }: {
-    checked: boolean;
-    onChange: (next: boolean) => void;
-    label: string;
-  }) => (
-    <button
-      type="button"
-      data-tv-focusable="true"
-      onClick={() => onChange(!checked)}
-      aria-label={label}
-      aria-pressed={checked}
-      className={`relative w-[62px] h-[34px] rounded-full transition-colors shrink-0 ${
-        checked ? 'bg-[#0878F9]' : 'bg-[#292929]'
-      }`}
-    >
-      <span
-        className={`block w-[26px] h-[26px] rounded-full bg-white transition-transform absolute top-[4px] ${
-          checked ? 'left-[32px]' : 'left-[4px]'
-        }`}
-      />
-    </button>
-  );
+  const azChannels = channels.filter((c) => normalizeGroupName(c.group) === 'Azərbaycan' && c.url);
+
+  const handleRunDiagnostics = async () => {
+    setProbingAll(true);
+    try {
+      for (const ch of azChannels) {
+        const res = await onProbeChannel(ch);
+        setResults((prev) => ({ ...prev, [ch.id]: res }));
+      }
+    } finally {
+      setProbingAll(false);
+    }
+  };
 
   return (
-    <div className="flex h-full w-full bg-[#050505] text-white overflow-hidden">
-      {/* Left Settings Sidebar matching Image 12 */}
-      <aside className="w-[260px] lg:w-[330px] shrink-0 bg-[#080808] border-r border-[#1a1a1a] flex flex-col px-4 pt-7 pb-5">
-        <div className="px-3.5 mb-6 flex items-center justify-between">
-          <span className="text-[28px] font-semibold text-white">Parametrlər</span>
-          <button
-            type="button"
-            data-tv-focusable="true"
-            onClick={onOpenMenu}
-            className="p-1.5 rounded-[5px] text-[#A8A8A8] hover:text-white hover:bg-[#171717]"
-            aria-label="Bütün ekranlar"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-        </div>
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#121417] text-[#F1F3F5]">
+      <header className="border-b border-[#31363F] bg-[#16181C] px-5 py-3.5">
+        <h1 className="text-lg font-semibold text-[#F1F3F5]">Parametrlər</h1>
+        <p className="text-xs text-[#9AA0A6]">
+          Yayım mühərriki, ekran nisbəti, proksi davranışı və real axın diaqnostikası.
+        </p>
+      </header>
 
-        <nav className="flex-1 space-y-1.5">
-          {SETTINGS_MENU.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full h-[54px] flex items-center gap-4 px-4 rounded-[8px] text-[19px] font-medium transition-colors whitespace-nowrap ${
-                  active ? 'bg-[#0878F9] text-white' : 'text-[#E5E5E5] hover:bg-[#171717]'
-                }`}
-              >
-                <Icon className="w-[22px] h-[22px] shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            data-tv-focusable="true"
-            onClick={() => onNavigate('channels')}
-            className="w-full h-[54px] flex items-center gap-4 px-4 rounded-[8px] text-[19px] font-medium text-[#E5E5E5] hover:bg-[#171717] whitespace-nowrap"
-          >
-            <Search className="w-[22px] h-[22px] shrink-0" />
-            <span>Axtarış</span>
-          </button>
-        </nav>
-      </aside>
+      <div className="flex-1 overflow-y-auto p-5">
+        <div className="mx-auto max-w-4xl space-y-5">
+          {/* Playback Engine Card */}
+          <section className="tv-card space-y-4 rounded-lg border border-[#31363F] bg-[#1A1D21] p-5">
+            <h2 className="text-sm font-semibold text-[#F1F3F5]">Yayım mühərriki</h2>
 
-      {/* Right panel matching Image 12 */}
-      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#050505] overflow-y-auto px-12 py-10">
-        <div className="flex items-center justify-between mb-6 max-w-[820px]">
-          <h1 className="text-[28px] font-semibold text-white">Parametrlər</h1>
-          <span className="text-[28px] font-medium text-white tabular-nums">{clockText}</span>
-        </div>
-
-        <div className="max-w-[820px] bg-[#0e0e0e] border border-[#292929] rounded-[10px] divide-y divide-[#222] overflow-hidden">
-          {activeTab === 'player' && (
-            <>
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => onNavigate('add-playlist')}
-                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#171717] text-left"
-              >
-                <span className="text-[21px] font-medium text-white">Playlist əlavə et</span>
-              </button>
-
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => onNavigate('playlists')}
-                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#171717] text-left"
-              >
-                <span className="text-[21px] font-medium text-white">Playlist-lər</span>
-                <ChevronRight className="w-7 h-7 text-[#A8A8A8]" />
-              </button>
-
-              <div className="px-7 h-[68px] flex items-center justify-between gap-4">
-                <span className="text-[21px] font-medium text-white">Avtomatik yeniləmə</span>
-                <Toggle
-                  label="Avtomatik yeniləmə"
-                  checked={settings.autoRefreshEnabled}
-                  onChange={(v) => onUpdateSettings({ autoRefreshEnabled: v })}
-                />
-              </div>
-
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => setActiveTab('epg')}
-                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#171717] text-left"
-              >
-                <span className="text-[21px] font-medium text-white">EPG URL</span>
-                <ChevronRight className="w-7 h-7 text-[#A8A8A8]" />
-              </button>
-
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => setActiveTab('storage')}
-                className="w-full px-7 h-[68px] flex items-center justify-between hover:bg-[#171717] text-left"
-              >
-                <span className="text-[21px] font-medium text-white">Yaddaşın idarə edilməsi</span>
-                <ChevronRight className="w-7 h-7 text-[#A8A8A8]" />
-              </button>
-            </>
-          )}
-
-          {activeTab === 'playlists' && (
-            <>
-              <button
-                type="button"
-                onClick={() => onNavigate('add-playlist')}
-                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#171717] text-left"
-              >
-                <span className="text-[17px] font-medium text-white">Playlist əlavə et</span>
-                <ChevronRight className="w-5 h-5 text-[#A8A8A8]" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('playlists')}
-                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#171717] text-left"
-              >
-                <span className="text-[17px] font-medium text-white">Playlist-ləri idarə et</span>
-                <ChevronRight className="w-5 h-5 text-[#A8A8A8]" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('xtream')}
-                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#171717] text-left"
-              >
-                <span className="text-[17px] font-medium text-white">Xtream Codes</span>
-                <ChevronRight className="w-5 h-5 text-[#A8A8A8]" />
-              </button>
-              <div className="p-6 space-y-3">
-                <h3 className="text-[15px] font-semibold text-white">Film mənbələri</h3>
-                {settings.vodSources.map((src, idx) => (
-                  <div key={src.id} className="space-y-1">
-                    <label className="block text-[12.5px] text-[#A8A8A8]">{src.name}</label>
-                    <input
-                      type="url"
-                      value={src.url}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const next = [...settings.vodSources];
-                        next[idx] = { ...src, url: val, configured: Boolean(val.trim()) };
-                        onUpdateSettings({ vodSources: next });
-                      }}
-                      placeholder="Ünvan təyin edilməyib"
-                      className="w-full px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-[14px] text-white outline-none font-mono"
-                    />
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          {activeTab === 'appearance' && (
-            <>
-              <div className="px-6 h-[60px] flex items-center justify-between">
-                <span className="text-[17px] font-medium text-white">Saatı göstər</span>
-                <Toggle
-                  label="Saatı göstər"
-                  checked={settings.showClock}
-                  onChange={(v) => onUpdateSettings({ showClock: v })}
-                />
-              </div>
-              <div className="px-6 h-[60px] flex items-center justify-between">
-                <span className="text-[17px] font-medium text-white">Kanal nömrələri</span>
-                <Toggle
-                  label="Kanal nömrələri"
-                  checked={settings.showChannelNumbers}
-                  onChange={(v) => onUpdateSettings({ showChannelNumbers: v })}
-                />
-              </div>
-              <div className="px-6 h-[60px] flex items-center justify-between">
-                <span className="text-[17px] font-medium text-white">Ekran nisbəti</span>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="block text-xs font-medium text-[#D0D5DC]">
+                  Oxutma rejimi
+                </span>
                 <select
-                  value={settings.defaultAspectRatio}
+                  value={settings.playbackEngine}
                   onChange={(e) =>
-                    onUpdateSettings({ defaultAspectRatio: e.target.value as AspectRatioMode })
+                    onUpdateSettings({
+                      playbackEngine: e.target.value as PlaybackEngineMode,
+                    })
                   }
-                  className="px-3 py-1.5 rounded-[5px] bg-[#171717] border border-[#292929] text-[14px] text-white outline-none"
+                  className="h-10 w-full rounded-md px-3 text-sm"
                 >
-                  <option value="fit">Avto (Fit)</option>
-                  <option value="fill">Doldur</option>
+                  <option value="auto">
+                    Avtomatik (ExoPlayer varsa Native, yoxsa HLS + Proksi)
+                  </option>
+                  <option value="direct">Birbaşa HLS (hls.js)</option>
+                  <option value="proxy">Server proksi vasitəsilə HLS</option>
+                  <option value="native" disabled={!nativeAvailable}>
+                    Android Media3 ExoPlayer ({nativeAvailable ? 'mövcuddur' : 'brauzerdə aktiv deyil'})
+                  </option>
+                </select>
+              </label>
+
+              <label className="space-y-1.5">
+                <span className="block text-xs font-medium text-[#D0D5DC]">
+                  Susmaya görə ekran nisbəti
+                </span>
+                <select
+                  value={settings.aspectRatio}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      aspectRatio: e.target.value as AspectRatioMode,
+                    })
+                  }
+                  className="h-10 w-full rounded-md px-3 text-sm"
+                >
+                  <option value="contain">Uyğunlaşdır (Contain)</option>
+                  <option value="cover">Doldur / Kəs (Cover)</option>
+                  <option value="fill">Dart (Fill)</option>
                   <option value="16:9">16:9</option>
                   <option value="4:3">4:3</option>
                 </select>
-              </div>
-              <div className="px-6 h-[60px] flex items-center justify-between">
-                <span className="text-[17px] font-medium text-white">Şrift ölçüsü</span>
-                <select
-                  value={settings.fontScale}
-                  onChange={(e) =>
-                    onUpdateSettings({ fontScale: e.target.value as 'normal' | 'large' })
-                  }
-                  className="px-3 py-1.5 rounded-[5px] bg-[#171717] border border-[#292929] text-[14px] text-white outline-none"
-                >
-                  <option value="normal">Normal</option>
-                  <option value="large">Böyük (TV)</option>
-                </select>
-              </div>
-            </>
-          )}
+              </label>
 
-          {activeTab === 'epg' && (
-            <div className="p-6 space-y-4">
-              <label className="block text-[15px] font-medium text-white">XMLTV EPG URL</label>
-              <div className="flex gap-2.5">
-                <input
-                  type="url"
-                  value={epgDraft}
-                  onChange={(e) => setEpgDraft(e.target.value)}
-                  placeholder="https://example.com/epg.xml"
-                  className="flex-1 px-3.5 py-2.5 rounded-[5px] bg-[#171717] border border-[#292929] focus:border-[#0878F9] text-[14px] text-white outline-none font-mono"
-                />
+              <label className="space-y-1.5">
+                <span className="block text-xs font-medium text-[#D0D5DC]">
+                  Açılış ekranı
+                </span>
+                <select
+                  value={settings.startupScreen}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      startupScreen: e.target.value as Exclude<ScreenId, 'player'>,
+                    })
+                  }
+                  className="h-10 w-full rounded-md px-3 text-sm"
+                >
+                  <option value="home">Canlı TV</option>
+                  <option value="channels">Kanal Siyahısı</option>
+                  <option value="epg">TV Proqramı (EPG)</option>
+                  <option value="favorites">Sevimlilər</option>
+                </select>
+              </label>
+
+              <div className="flex items-end">
+                <label className="flex h-10 w-full cursor-pointer items-center justify-between rounded-md border border-[#31363F] bg-[#1E2228] px-3 text-xs font-medium text-[#F1F3F5]">
+                  <span>CORS xətasında avtomatik proksi</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.autoFallbackToProxy}
+                    onChange={(e) =>
+                      onUpdateSettings({ autoFallbackToProxy: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#64B5F6]"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="border-t border-[#31363F] pt-3 text-xs text-[#9AA0A6]">
+              Cari mühit:{' '}
+              <span className="font-medium text-[#F1F3F5]">
+                {nativeAvailable
+                  ? 'Android TV Native ExoPlayer körpüsü aktivdir'
+                  : 'Brauzer / WebView mühiti (hls.js + /api/hls-proxy aktivdir)'}
+              </span>
+            </div>
+          </section>
+
+          {/* Live Diagnostics Card */}
+          <section className="tv-card space-y-4 rounded-lg border border-[#31363F] bg-[#1A1D21] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-[#F1F3F5]">
+                  Azərbaycan axınlarının real diaqnostikası
+                </h2>
+                <p className="text-xs text-[#9AA0A6]">
+                  HTTP cavabı, CORS başlığı, #EXTM3U manifesti və ilk seqment yoxlanılır.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={probingAll || azChannels.length === 0}
+                onClick={handleRunDiagnostics}
+                className="tv-btn-primary inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-xs font-semibold whitespace-nowrap"
+              >
+                {probingAll ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Activity className="h-3.5 w-3.5" />
+                )}
+                Bütününü yoxla ({azChannels.length})
+              </button>
+            </div>
+
+            <div className="divide-y divide-[#252930] overflow-hidden rounded-md border border-[#31363F] bg-[#16181C]">
+              {azChannels.length === 0 ? (
+                <p className="px-4 py-6 text-center text-xs text-[#9AA0A6]">
+                  Yoxlanılacaq URL-li Azərbaycan kanalı tapılmadı.
+                </p>
+              ) : (
+                azChannels.map((ch) => {
+                  const res = results[ch.id];
+                  return (
+                    <div
+                      key={ch.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-[#F1F3F5]">{ch.name}</p>
+                        <p className="truncate font-mono-tabular text-[11px] text-[#9AA0A6]">
+                          {res ? res.reason : ch.availabilityNote || ch.url}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 font-mono-tabular">
+                        {res ? (
+                          res.ok ? (
+                            <span
+                              className={`inline-flex items-center gap-1 ${
+                                res.needsProxy ? 'text-[#FFD54F]' : 'text-[#81C784]'
+                              }`}
+                            >
+                              {res.needsProxy ? (
+                                <ShieldAlert className="h-3.5 w-3.5" />
+                              ) : (
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              )}
+                              HTTP {res.status} · {res.latencyMs}ms
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[#EF9A9A]">
+                              <XCircle className="h-3.5 w-3.5" />
+                              HTTP {res.status || 'ERR'}
+                            </span>
+                          )
+                        ) : (
+                          <span className="text-[#9AA0A6]">Gözlənilir</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </section>
+
+          {/* Reset Card */}
+          <section className="tv-card flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#31363F] bg-[#1A1D21] p-5">
+            <div>
+              <h2 className="text-sm font-semibold text-[#F1F3F5]">
+                Başlanğıc vəziyyətinə qaytar
+              </h2>
+              <p className="text-xs text-[#9AA0A6]">
+                Yoxlanılmış ilkin Azərbaycan, Türkiyə və Rusiya kanal paketini bərpa edir.
+              </p>
+            </div>
+            {confirmReset ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="tv-btn h-9 rounded-md px-3 text-xs font-medium"
+                >
+                  Ləğv et
+                </button>
                 <button
                   type="button"
                   onClick={() => {
-                    onUpdateSettings({ epgUrl: epgDraft.trim() });
-                    onRefreshEpg(epgDraft.trim());
+                    setConfirmReset(false);
+                    onResetDefaults();
                   }}
-                  className="px-5 py-2.5 rounded-[5px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[14px] font-semibold"
+                  className="tv-btn-danger inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-xs font-semibold"
                 >
-                  Yüklə
+                  Təsdiqlə və sıfırla
                 </button>
               </div>
-              <p className="text-[12.5px] text-[#A8A8A8]">
-                Son yeniləmə: {settings.epgLastUpdated || 'Yüklənməyib'}
-              </p>
-            </div>
-          )}
-
-          {activeTab === 'storage' && (
-            <>
-              <div className="px-6 h-[60px] flex items-center justify-between">
-                <span className="text-[17px] font-medium text-white">İstifadə olunan yaddaş</span>
-                <span className="font-mono text-[15px] text-[#E5E5E5] tabular-nums">
-                  {formatBytes(getApproxStorageBytes())}
-                </span>
-              </div>
+            ) : (
               <button
                 type="button"
-                onClick={onExportBackup}
-                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#171717] text-left"
+                onClick={() => setConfirmReset(true)}
+                className="tv-btn inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-xs font-medium"
               >
-                <span className="text-[17px] font-medium text-white">Backup ixrac et</span>
-                <ChevronRight className="w-5 h-5 text-[#A8A8A8]" />
+                <RotateCcw className="h-3.5 w-3.5" />
+                İlkin paketi bərpa et
               </button>
-              <button
-                type="button"
-                onClick={() => setConfirmClear(true)}
-                className="w-full px-6 h-[60px] flex items-center justify-between hover:bg-[#dc2626]/20 text-left"
-              >
-                <span className="text-[17px] font-medium text-[#ef4444]">Yaddaşı sıfırla</span>
-                <ChevronRight className="w-5 h-5 text-[#ef4444]" />
-              </button>
-            </>
-          )}
-
-          {activeTab === 'about' && (
-            <div className="p-6 space-y-2.5 text-[14.5px]">
-              <div className="text-[19px] font-semibold text-white">AuraPlay IPTV</div>
-              <p className="text-[#A8A8A8]">
-                Android TV (Taube Android TV, Android 15) üçün qara fonlu (#050505) və mavi fokuslu (#0878F9) IPTV interfeysi.
-              </p>
-            </div>
-          )}
+            )}
+          </section>
         </div>
-      </main>
-
-      {confirmClear && (
-        <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-[420px] bg-[#111111] border border-[#292929] rounded-[8px] p-6">
-            <h3 className="text-[18px] font-semibold text-white">Bütün məlumatları silmək?</h3>
-            <p className="text-[13.5px] text-[#A8A8A8] mt-2">
-              Yerli yaddaşdakı playlistlər və parametrlər ilkin vəziyyətə qaytarılacaq.
-            </p>
-            <div className="mt-5 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setConfirmClear(false)}
-                className="px-4 py-2 rounded-[5px] hover:bg-[#171717] text-[#E5E5E5] text-[14px]"
-              >
-                Ləğv et
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onClearAllData();
-                  setConfirmClear(false);
-                }}
-                className="px-5 py-2 rounded-[5px] bg-[#dc2626] hover:bg-[#ef4444] text-white text-[14px] font-semibold"
-              >
-                Sıfırla
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
-};
+}
