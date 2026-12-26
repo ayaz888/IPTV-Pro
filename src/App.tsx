@@ -263,7 +263,11 @@ export default function App() {
         e.preventDefault();
         return;
       }
+      // The player/Guide must respond immediately to D-pad presses.
+      // Keep debounce protection on other screens only; key-repeat protection
+      // above still prevents repeated OK/BACK/FAVORITE/ASPECT activation.
       if (
+        screen !== 'player' &&
         lastActionAtRef.current.action === action &&
         now - lastActionAtRef.current.ts < debounceMs
       ) {
