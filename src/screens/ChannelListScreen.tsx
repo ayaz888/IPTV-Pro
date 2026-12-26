@@ -150,7 +150,7 @@ export function ChannelListScreen({
                 <div
                   key={ch.id}
                   data-selected={isSelected ? 'true' : 'false'}
-                  className={`flex flex-wrap items-center gap-3 px-4 py-2.5 transition-colors ${
+                  className={`[content-visibility:auto] [contain-intrinsic-size:64px] flex flex-wrap items-center gap-3 px-4 py-2.5 transition-colors ${
                     isSelected ? 'bg-[#2D323B]' : 'hover:bg-[#1F2329]'
                   }`}
                 >
