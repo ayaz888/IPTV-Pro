@@ -252,10 +252,10 @@ export default function App() {
       const now = Date.now();
       const debounceMs =
         action === 'UP' || action === 'DOWN' || action === 'CH_UP' || action === 'CH_DOWN'
-          ? 180
+          ? 75
           : action === 'BACK'
-            ? 220
-            : 60;
+            ? 160
+            : 25;
       if (
         e.repeat &&
         (action === 'OK' || action === 'BACK' || action === 'FAVORITE' || action === 'ASPECT')
