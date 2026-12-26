@@ -32,15 +32,16 @@ function sanitizeStreamUrl(raw: string): string {
 }
 
 export function inferChannelCategory(group: string, name: string): string {
-  const source = `${group} ${name}`.toLocaleLowerCase('az').normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '').replace(/ə/g, 'e').replace(/ı/g, 'i');
+  const source = `${group} ${name}`.toLocaleLowerCase('az')
+    .replace(/ə/g, 'e').replace(/ı/g, 'i').replace(/ö/g, 'o')
+    .replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g');
   if (/(film|kino|cinema|movie|serial|series|drama|action|comedy|thriller)/i.test(source)) return 'Kino';
   if (/(music|muzik|musiqi|radio|hits|pop|rock|jazz|klasik)/i.test(source)) return 'Musiqi';
-  if (/(news|xeber|xəbər|haber|inform|24 saat|canli xeber)/i.test(source)) return 'Xəbərlər';
+  if (/(news|xeber|haber|inform|24 saat)/i.test(source)) return 'Xəbərlər';
   if (/(sport|idman|futbol|football|basket|tennis|formula|arena)/i.test(source)) return 'İdman';
   if (/(cartoon|cizgi|kids|child|junior|baby|nick|disney|animat)/i.test(source)) return 'Cizgi filmi';
-  if (/(nature|tebiet|təbiət|wildlife|animal|planet|documentary|docu)/i.test(source)) return 'Təbiət';
-  if (/(entertainment|e men|show|variety|lifestyle|magazin)/i.test(source)) return 'Əyləncə';
+  if (/(nature|tebiet|wildlife|animal|planet|documentary|docu)/i.test(source)) return 'Təbiət';
+  if (/(entertainment|show|variety|lifestyle|magazin)/i.test(source)) return 'Əyləncə';
   return 'Digər kanallar';
 }
 
