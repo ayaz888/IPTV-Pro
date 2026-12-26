@@ -31,6 +31,19 @@ function sanitizeStreamUrl(raw: string): string {
   }
 }
 
+export function inferChannelCategory(group: string, name: string): string {
+  const source = `${group} ${name}`.toLocaleLowerCase('az').normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '').replace(/ə/g, 'e').replace(/ı/g, 'i');
+  if (/(film|kino|cinema|movie|serial|series|drama|action|comedy|thriller)/i.test(source)) return 'Kino';
+  if (/(music|muzik|musiqi|radio|hits|pop|rock|jazz|klasik)/i.test(source)) return 'Musiqi';
+  if (/(news|xeber|xəbər|haber|inform|24 saat|canli xeber)/i.test(source)) return 'Xəbərlər';
+  if (/(sport|idman|futbol|football|basket|tennis|formula|arena)/i.test(source)) return 'İdman';
+  if (/(cartoon|cizgi|kids|child|junior|baby|nick|disney|animat)/i.test(source)) return 'Cizgi filmi';
+  if (/(nature|tebiet|təbiət|wildlife|animal|planet|documentary|docu)/i.test(source)) return 'Təbiət';
+  if (/(entertainment|e men|show|variety|lifestyle|magazin)/i.test(source)) return 'Əyləncə';
+  return 'Digər kanallar';
+}
+
 export function normalizeGroupName(rawGroup: string, fallbackGroup = 'Ümumi'): string {
   const trimmed = rawGroup.trim().replace(/\s+/g, ' ');
   if (!trimmed) return fallbackGroup;
@@ -174,6 +187,7 @@ export function parseM3uPlaylist(
       tvgName: info.tvgName,
       logo: info.logo,
       group: info.group,
+      category: inferChannelCategory(info.group, info.name),
       url: streamUrl,
       referer: pendingReferer || info.referer,
       userAgent: pendingUa || info.userAgent,
