@@ -233,6 +233,7 @@ export default function App() {
       // Move focus between visible controls with the TV remote. In text fields,
       // UP/DOWN exits the field into the channel rows; LEFT/RIGHT still edits text.
       if (
+        screen !== 'player' &&
         (action === 'UP' || action === 'DOWN' || action === 'LEFT' || action === 'RIGHT') &&
         !(isTypingTarget(e.target) && (action === 'LEFT' || action === 'RIGHT'))
       ) {
