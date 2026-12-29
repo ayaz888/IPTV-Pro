@@ -281,8 +281,26 @@ export function FullscreenPlayerScreen({
         onClick: cycleAspectRatio,
       },
       {
+        id: 'volume-down',
+        label: 'Səsi azalt (−)',
+        icon: Volume1,
+        onClick: () => {
+          onUpdateSettings({ volume: Math.max(0, Math.round((settings.volume - 0.1) * 100) / 100) });
+          scheduleOsdHide();
+        },
+      },
+      {
+        id: 'volume-up',
+        label: 'Səsi artır (+)',
+        icon: Volume2,
+        onClick: () => {
+          onUpdateSettings({ volume: Math.min(1, Math.round((settings.volume + 0.1) * 100) / 100), muted: false });
+          scheduleOsdHide();
+        },
+      },
+      {
         id: 'audio',
-        label: 'Səs',
+        label: 'Səs trekləri',
         icon: settings.muted ? VolumeX : Volume2,
         onClick: () => setOverlay((o) => (o === 'audio' ? 'none' : 'audio')),
       },
@@ -300,7 +318,7 @@ export function FullscreenPlayerScreen({
         onClick: () => setOverlay((o) => (o === 'more' ? 'none' : 'more')),
       },
     ],
-    [isFav, activeChannel, settings.aspectRatio, settings.muted, channels]
+    [isFav, activeChannel, settings.aspectRatio, settings.muted, settings.volume, channels, onUpdateSettings]
   );
 
   const moreActions = useMemo(
