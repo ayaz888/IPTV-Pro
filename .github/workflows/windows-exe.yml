@@ -13,6 +13,18 @@ on:
       - 'index.html'
       - 'electron-main.cjs'
       - '.github/workflows/windows-exe.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'server.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - 'vite.config.ts'
+      - 'index.html'
+      - 'electron-main.cjs'
+      - '.github/workflows/windows-exe.yml'
   workflow_dispatch:
 
 permissions:
