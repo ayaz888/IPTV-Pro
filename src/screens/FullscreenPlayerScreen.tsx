@@ -283,7 +283,7 @@ export function FullscreenPlayerScreen({
       {
         id: 'volume-down',
         label: 'Səsi azalt (−)',
-        icon: Volume1,
+        icon: Volume2,
         onClick: () => {
           onUpdateSettings({ volume: Math.max(0, Math.round((settings.volume - 0.1) * 100) / 100) });
           scheduleOsdHide();
