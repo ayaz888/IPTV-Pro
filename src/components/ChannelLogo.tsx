@@ -1,48 +1,57 @@
-import React, { useState } from 'react';
-import { Channel } from '../types/iptv';
+import { useState } from 'react';
+import { Tv } from 'lucide-react';
 
 interface ChannelLogoProps {
-  channel: Pick<Channel, 'name' | 'logo' | 'logoBg' | 'logoText'>;
+  src?: string;
+  name: string;
   size?: 'sm' | 'md' | 'lg';
+  className?: string;
 }
 
-export const ChannelLogo: React.FC<ChannelLogoProps> = ({ channel, size = 'md' }) => {
-  const [imgFailed, setImgFailed] = useState(false);
+const SIZE_CLASSES = {
+  sm: 'h-8 w-10 text-[11px]',
+  md: 'h-10 w-14 text-xs',
+  lg: 'h-14 w-20 text-sm',
+};
 
-  const dims =
-    size === 'sm'
-      ? 'w-9 h-9 text-[10px]'
-      : size === 'lg'
-        ? 'w-14 h-14 text-[13px]'
-        : 'w-11 h-11 text-[11px]';
-
-  const bg = channel.logoBg || '#171717';
-  const label = (channel.logoText || channel.name.slice(0, 4)).toUpperCase();
-
-  if (channel.logo && !imgFailed) {
-    return (
-      <div
-        className={`${dims} rounded-[4px] bg-[#171717] border border-[#292929] flex items-center justify-center overflow-hidden shrink-0`}
-      >
-        <img
-          src={channel.logo}
-          alt={channel.name}
-          referrerPolicy="no-referrer"
-          loading="lazy"
-          onError={() => setImgFailed(true)}
-          className="w-full h-full object-contain p-0.5"
-        />
-      </div>
-    );
+function makeMonogram(name: string): string {
+  const cleaned = name
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .trim();
+  if (!cleaned) return 'TV';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length === 1) {
+    return words[0].slice(0, 3).toUpperCase();
   }
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+export function ChannelLogo({ src, name, size = 'md', className = '' }: ChannelLogoProps) {
+  const [failed, setFailed] = useState(false);
+  const showImage = Boolean(src) && !failed;
 
   return (
     <div
-      style={{ backgroundColor: bg }}
-      className={`${dims} rounded-[4px] border border-white/10 flex items-center justify-center font-semibold tracking-tight text-white shrink-0 select-none`}
-      aria-hidden="true"
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#31363F] bg-[#1E2228] text-[#F1F3F5] ${SIZE_CLASSES[size]} ${className}`}
     >
-      <span className="truncate px-0.5">{label}</span>
+      {showImage ? (
+        <img
+          src={src}
+          alt={name}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-contain p-1"
+        />
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-0.5 px-1 text-center">
+          <Tv className={size === 'sm' ? 'h-3 w-3 text-[#64B5F6]' : 'h-3.5 w-3.5 text-[#64B5F6]'} />
+          <span className="font-mono-tabular truncate text-[9px] font-semibold leading-none tracking-wide text-[#F1F3F5]">
+            {makeMonogram(name)}
+          </span>
+        </div>
+      )}
     </div>
   );
-};
+}

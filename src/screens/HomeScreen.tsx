@@ -1,245 +1,600 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  Film,
-  Gamepad2,
-  Menu,
-  Music,
+  AlertCircle,
+  CalendarClock,
+  CheckCircle2,
+  Heart,
+  List,
+  Maximize2,
   Play,
   Search,
-  Settings,
-  Smile,
-  Trophy,
-  X,
+  ShieldAlert,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
-import { CategoryId, Channel, ScreenId, VodItem } from '../types/iptv';
-import { Sidebar } from '../components/Sidebar';
+import type {
+  AppSettings,
+  Channel,
+  EpgData,
+  EpgProgramme,
+} from '../types/iptv';
+import { formatClock, matchChannelToEpgId, normalizeGroupName } from '../lib/parsers';
+import { ChannelLogo } from '../components/ChannelLogo';
+import { VideoPlayerEngine } from '../components/VideoPlayerEngine';
 
 interface HomeScreenProps {
-  activeCategory: CategoryId;
-  onSelectCategory: (cat: CategoryId) => void;
-  onNavigate: (screen: ScreenId) => void;
-  onOpenMenu: () => void;
   channels: Channel[];
-  vodItems: VodItem[];
-  clockText: string;
-  showClock: boolean;
-  onOpenChannel: (channel: Channel, fullscreen?: boolean) => void;
-  onOpenVod: (item: VodItem) => void;
-  hasRealPlaylist: boolean;
+  activeChannel: Channel | null;
+  favorites: string[];
+  recentIds: string[];
+  epg: EpgData;
+  settings: AppSettings;
+  onSelectChannel: (channel: Channel) => void;
+  onOpenFullscreen: (channel?: Channel) => void;
+  onToggleFavorite: (channelId: string) => void;
+  onToggleMute: () => void;
+  onOpenChannelList: () => void;
+  onOpenEpg: () => void;
+  onOpenPlaylists: () => void;
 }
 
-const HOME_CARDS: {
-  id: string;
-  title: string;
-  categoryId: CategoryId;
-  screen: ScreenId;
-  bg: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'c1', title: 'İdman', categoryId: 'sports', screen: 'channels', bg: '#16281c', icon: Trophy },
-  { id: 'c2', title: 'Kino', categoryId: 'movies', screen: 'vod', bg: '#1a1111', icon: Film },
-  { id: 'c3', title: 'Əyləncə', categoryId: 'entertainment', screen: 'channels', bg: '#261b12', icon: Gamepad2 },
-  { id: 'c4', title: 'Cizgi filmləri', categoryId: 'cartoons', screen: 'channels', bg: '#14202b', icon: Smile },
-  { id: 'c5', title: 'Musiqi', categoryId: 'music', screen: 'channels', bg: '#1c1824', icon: Music },
-];
+const ALL_GROUP = '__ALL__';
+const FAV_GROUP = '__FAV__';
+const REC_GROUP = '__REC__';
 
-/**
- * Image 01 exact layout:
- * - Left #080808 sidebar with logo + 8 categories only
- * - Right pure #050505 area:
- *   - Upper ~66%: full-bleed featured panel with top-right Search, Settings, Clock
- *   - Lower ~34%: 5 equal-width cards directly beneath (no extra scrolling sections)
- */
-export const HomeScreen: React.FC<HomeScreenProps> = ({
-  activeCategory,
-  onSelectCategory,
-  onNavigate,
-  onOpenMenu,
+function AvailabilityTag({ channel }: { channel: Channel }) {
+  if (!channel.url || channel.availability === 'unavailable') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#EF9A9A]">
+        <AlertCircle className="h-3 w-3 shrink-0" />
+        Əlçatan deyil
+      </span>
+    );
+  }
+  if (channel.availability === 'needs-proxy') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#FFD54F]">
+        <ShieldAlert className="h-3 w-3 shrink-0" />
+        Proksi / ExoPlayer
+      </span>
+    );
+  }
+  if (channel.availability === 'verified') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#81C784]">
+        <CheckCircle2 className="h-3 w-3 shrink-0" />
+        Yoxlanılıb
+      </span>
+    );
+  }
+  return <span className="text-[11px] text-[#9AA0A6]">Yoxlanılmayıb</span>;
+}
+
+export function HomeScreen({
   channels,
-  clockText,
-  showClock,
-  onOpenChannel,
-  hasRealPlaylist,
-}) => {
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  activeChannel,
+  favorites,
+  recentIds,
+  epg,
+  settings,
+  onSelectChannel,
+  onOpenFullscreen,
+  onToggleFavorite,
+  onToggleMute,
+  onOpenChannelList,
+  onOpenEpg,
+  onOpenPlaylists,
+}: HomeScreenProps) {
+  const [selectedGroup, setSelectedGroup] = useState<string>('Azərbaycan');
+  const [search, setSearch] = useState('');
+  const [playerStatus, setPlayerStatus] = useState<{
+    playing: boolean;
+    buffering: boolean;
+    usingProxy: boolean;
+    usingNative: boolean;
+    error: string | null;
+    resolution?: string | null;
+  }>({
+    playing: false,
+    buffering: false,
+    usingProxy: false,
+    usingNative: false,
+    error: null,
+    resolution: null,
+  });
+
+  const groups = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const ch of channels) {
+      const groupName = normalizeGroupName(ch.group);
+      counts.set(groupName, (counts.get(groupName) || 0) + 1);
+    }
+    const preferredOrder = ['Azərbaycan', 'Türkiyə', 'Rusiya'];
+    const sortedNames = Array.from(counts.keys()).sort((a, b) => {
+      const ia = preferredOrder.indexOf(a);
+      const ib = preferredOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b, 'az');
+    });
+    return sortedNames.map((name) => ({ name, count: counts.get(name) || 0 }));
+  }, [channels]);
+
+  const categoryGroups = useMemo(() => {
+    const order = ['Kino', 'Musiqi', 'Xəbərlər', 'İdman', 'Cizgi filmi', 'Təbiət', 'Əyləncə', 'Digər kanallar'];
+    const counts = new Map<string, number>();
+    for (const ch of channels) {
+      const category = ch.category || 'Digər kanallar';
+      counts.set(category, (counts.get(category) || 0) + 1);
+    }
+    return order.filter((name) => counts.has(name)).map((name) => ({ name, count: counts.get(name) || 0 }));
+  }, [channels]);
+
+  const effectiveGroup = useMemo(() => {
+    if (selectedGroup === ALL_GROUP || selectedGroup === FAV_GROUP || selectedGroup === REC_GROUP) {
+      return selectedGroup;
+    }
+    if (groups.some((g) => g.name === selectedGroup) || categoryGroups.some((g) => g.name === selectedGroup)) return selectedGroup;
+    return ALL_GROUP;
+  }, [selectedGroup, groups, categoryGroups]);
 
   const filteredChannels = useMemo(() => {
-    const base =
-      activeCategory === 'all'
-        ? channels
-        : channels.filter((c) => c.categoryId === activeCategory);
-    if (!query.trim()) return base;
-    const q = query.toLowerCase();
-    return base.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.group.toLowerCase().includes(q) ||
-        String(c.number).includes(q)
-    );
-  }, [channels, activeCategory, query]);
+    const q = search.trim().toLowerCase();
+    return channels.filter((ch) => {
+      if (effectiveGroup === FAV_GROUP && !favorites.includes(ch.id)) return false;
+      if (effectiveGroup === REC_GROUP && !recentIds.includes(ch.id)) return false;
+      if (
+        effectiveGroup !== ALL_GROUP &&
+        effectiveGroup !== FAV_GROUP &&
+        effectiveGroup !== REC_GROUP
+      ) {
+        const isCountryGroup = groups.some((g) => g.name === effectiveGroup);
+        if (isCountryGroup ? normalizeGroupName(ch.group) !== effectiveGroup : (ch.category || 'Digər kanallar') !== effectiveGroup) return false;
+      }
+      if (q && !ch.name.toLowerCase().includes(q) && !normalizeGroupName(ch.group).toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [channels, effectiveGroup, favorites, recentIds, search, groups]);
 
-  const featuredChannel = filteredChannels[0] || channels[0] || null;
+  const epgMap = useMemo(() => {
+    const map = new Map<string, { current?: EpgProgramme; next?: EpgProgramme }>();
+    if (!epg.programmes.length || !epg.channels.length) return map;
+    const now = Date.now();
+    for (const ch of channels) {
+      const epgId = matchChannelToEpgId(ch, epg.channels);
+      if (!epgId) continue;
+      const list = epg.programmes.filter((p) => p.channelId === epgId && p.stop > now);
+      if (list.length > 0) {
+        const current = list.find((p) => p.start <= now && p.stop > now);
+        const next = current
+          ? list.find((p) => p.start >= current.stop)
+          : list[0];
+        map.set(ch.id, { current, next });
+      }
+    }
+    return map;
+  }, [channels, epg]);
+
+  const activeEpg = activeChannel ? epgMap.get(activeChannel.id) : undefined;
+  const isFav = activeChannel ? favorites.includes(activeChannel.id) : false;
+
+  const nowTs = Date.now();
+  const activeProgress =
+    activeEpg?.current
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            ((nowTs - activeEpg.current.start) /
+              (activeEpg.current.stop - activeEpg.current.start)) *
+              100
+          )
+        )
+      : 0;
 
   return (
-    <div className="flex h-full w-full bg-[#050505] text-white overflow-hidden">
-      <Sidebar
-        activeCategory={activeCategory}
-        activeScreen="home"
-        onSelectCategory={onSelectCategory}
-        onNavigate={onNavigate}
-      />
+    <div className="flex h-full w-full overflow-hidden bg-[#121417] text-[#F1F3F5]">
+      {/* Panel 2: Category / Group Rail */}
+      <section
+        aria-label="Kateqoriyalar"
+        className="tv-panel hidden h-full w-[220px] shrink-0 flex-col border-r border-[#31363F] bg-[#1A1D21] md:flex"
+      >
+        <div className="flex h-14 items-center justify-between border-b border-[#31363F] px-4">
+          <h2 className="text-[13px] font-semibold tracking-wide text-[#F1F3F5]">
+            Kateqoriyalar
+          </h2>
+          <span className="font-mono-tabular text-[11px] text-[#9AA0A6]">
+            {groups.length}
+          </span>
+        </div>
 
-      <main className="flex-1 flex flex-col min-w-0 h-full bg-[#050505] overflow-hidden">
-        {/* Upper featured banner (~74% height) — pure dark neutral surface matching Image 01 */}
-        <section className="relative flex-1 min-h-0 w-full bg-[#0d0d0d] flex flex-col justify-between overflow-hidden">
-          <div className="absolute inset-0 bg-[#0d0d0d]" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-transparent to-black/30" />
+        <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          <button
+            type="button"
+            data-selected={effectiveGroup === ALL_GROUP ? 'true' : 'false'}
+            onClick={() => setSelectedGroup(ALL_GROUP)}
+            className="tv-row flex h-10 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-medium"
+          >
+            <span className="truncate">Bütün kanallar</span>
+            <span className="font-mono-tabular text-[11px] text-[#9AA0A6]">
+              {channels.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            data-selected={effectiveGroup === FAV_GROUP ? 'true' : 'false'}
+            onClick={() => setSelectedGroup(FAV_GROUP)}
+            className="tv-row flex h-10 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-medium"
+          >
+            <span className="truncate">Sevimlilər</span>
+            <span className="font-mono-tabular text-[11px] text-[#9AA0A6]">
+              {favorites.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            data-selected={effectiveGroup === REC_GROUP ? 'true' : 'false'}
+            onClick={() => setSelectedGroup(REC_GROUP)}
+            className="tv-row flex h-10 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-medium"
+          >
+            <span className="truncate">Son baxılanlar</span>
+            <span className="font-mono-tabular text-[11px] text-[#9AA0A6]">
+              {recentIds.length}
+            </span>
+          </button>
 
-          {/* Floating top-right utility bar matching Image 01 */}
-          <div className="relative z-10 flex items-center justify-end gap-4 px-7 pt-5">
-            {searchOpen ? (
-              <div className="mr-auto flex items-center gap-2 bg-[#080808] border border-[#0878F9] rounded-[6px] px-3.5 py-2 w-[300px]">
-                <Search className="w-5 h-5 text-[#A8A8A8] shrink-0" />
-                <input
-                  autoFocus
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Kanal axtar..."
-                  className="bg-transparent text-[15px] text-white placeholder-[#777] outline-none w-full"
-                />
+          <div className="my-2 border-t border-[#31363F]" />
+
+          {groups.map((g) => (
+            <button
+              key={g.name}
+              type="button"
+              data-selected={effectiveGroup === g.name ? 'true' : 'false'}
+              onClick={() => setSelectedGroup(g.name)}
+              className="tv-row flex h-10 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-medium"
+            >
+              <span className="truncate">{g.name}</span>
+              <span className="font-mono-tabular text-[11px] text-[#9AA0A6]">
+                {g.count}
+              </span>
+            </button>
+          ))}
+
+          <div className="my-2 border-t border-[#31363F]" />
+          <p className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-[#6E757D]">Janrlar</p>
+          {categoryGroups.map((g) => (
+            <button
+              key={g.name}
+              type="button"
+              data-selected={effectiveGroup === g.name ? 'true' : 'false'}
+              onClick={() => setSelectedGroup(g.name)}
+              className="tv-row flex h-10 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-medium"
+            >
+              <span className="truncate">{g.name}</span>
+              <span className="font-mono-tabular text-[11px] text-[#9AA0A6]">{g.count}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Panel 3: Channel List */}
+      <section
+        aria-label="Kanallar"
+        className="flex h-full w-full shrink-0 flex-col border-r border-[#31363F] bg-[#16181C] md:w-[330px] xl:w-[380px]"
+      >
+        <div className="flex h-14 items-center gap-2 border-b border-[#31363F] px-3">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9AA0A6]" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Kanal axtar..."
+              className="h-9 w-full rounded-md pl-8 pr-3 text-xs"
+            />
+          </div>
+          <span className="font-mono-tabular shrink-0 text-[11px] text-[#9AA0A6]">
+            {filteredChannels.length}
+          </span>
+        </div>
+
+        {/* Mobile/narrow category selector */}
+        <div className="border-b border-[#31363F] px-3 py-2 md:hidden">
+          <select
+            value={effectiveGroup}
+            onChange={(e) => setSelectedGroup(e.target.value)}
+            aria-label="Kateqoriya seç"
+            className="h-9 w-full rounded-md px-2.5 text-xs"
+          >
+            <option value={ALL_GROUP}>Bütün kanallar ({channels.length})</option>
+            <option value={FAV_GROUP}>Sevimlilər ({favorites.length})</option>
+            <option value={REC_GROUP}>Son baxılanlar ({recentIds.length})</option>
+            {groups.map((g) => (
+              <option key={g.name} value={g.name}>
+                {g.name} ({g.count})
+              </option>
+            ))}
+            {categoryGroups.map((g) => (
+              <option key={g.name} value={g.name}>
+                {g.name} ({g.count})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {filteredChannels.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center">
+              <List className="h-8 w-8 text-[#6E757D]" />
+              <p className="text-sm font-medium text-[#F1F3F5]">Kanal tapılmadı</p>
+              <p className="text-xs text-[#9AA0A6]">
+                {channels.length === 0
+                  ? 'Aktiv pleylistdə kanal yoxdur. Pleylistlər bölməsindən M3U əlavə edin.'
+                  : 'Axtarış və ya kateqoriya filtrini dəyişin.'}
+              </p>
+              {channels.length === 0 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setSearchOpen(false);
-                  }}
-                  className="text-[#A8A8A8] hover:text-white"
-                  aria-label="Bağla"
+                  onClick={onOpenPlaylists}
+                  className="tv-btn-primary mt-1 h-9 rounded-md px-3.5 text-xs font-medium"
                 >
-                  <X className="w-5 h-5" />
+                  Pleylist əlavə et
                 </button>
-              </div>
-            ) : null}
+              )}
+            </div>
+          ) : (
+            filteredChannels.map((ch) => {
+              const selected = activeChannel?.id === ch.id;
+              const fav = favorites.includes(ch.id);
+              const chEpg = epgMap.get(ch.id);
+              const progress = chEpg?.current
+                ? Math.max(
+                    0,
+                    Math.min(
+                      100,
+                      ((nowTs - chEpg.current.start) /
+                        (chEpg.current.stop - chEpg.current.start)) *
+                        100
+                    )
+                  )
+                : 0;
 
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={onOpenMenu}
-              className="p-2 rounded-[6px] text-[#A8A8A8] hover:bg-[#171717] hover:text-white transition-colors"
-              aria-label="Bütün ekranlar"
-              title="Bütün ekranlar (M)"
-            >
-              <Menu className="w-[22px] h-[22px]" />
-            </button>
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => setSearchOpen((v) => !v)}
-              className="p-2 rounded-[6px] text-[#E5E5E5] hover:bg-[#171717] hover:text-white transition-colors"
-              aria-label="Axtarış"
-            >
-              <Search className="w-[26px] h-[26px]" />
-            </button>
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => onNavigate('settings')}
-              className="p-2 rounded-[6px] text-[#E5E5E5] hover:bg-[#171717] hover:text-white transition-colors"
-              aria-label="Parametrlər"
-            >
-              <Settings className="w-[26px] h-[26px]" />
-            </button>
-            {showClock && (
-              <span className="text-[28px] font-medium text-white tabular-nums tracking-tight pl-1">
-                {clockText}
-              </span>
-            )}
-          </div>
-
-          {/* Search dropdown results when typing */}
-          {searchOpen && query.trim() && (
-            <div className="relative z-20 mx-7 mt-2 max-w-md bg-[#080808] border border-[#292929] rounded-[6px] max-h-[220px] overflow-y-auto divide-y divide-[#1a1a1a]">
-              {filteredChannels.slice(0, 8).map((ch) => (
+              return (
                 <button
                   key={ch.id}
                   type="button"
-                  onClick={() => onOpenChannel(ch, false)}
-                  className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[#0878F9] text-[15px]"
+                  data-selected={selected ? 'true' : 'false'}
+                  onClick={() => {
+                    if (selected && ch.url) {
+                      onOpenFullscreen(ch);
+                    } else {
+                      onSelectChannel(ch);
+                    }
+                  }}
+                  onDoubleClick={() => onOpenFullscreen(ch)}
+                  className="tv-row [content-visibility:auto] [contain-intrinsic-size:58px] flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left"
                 >
-                  <span className="truncate">{ch.name}</span>
-                  <span className="text-[12.5px] opacity-75 ml-2 shrink-0">{ch.group}</span>
+                  <span className="font-mono-tabular w-6 shrink-0 text-right text-[11px] text-[#9AA0A6]">
+                    {ch.number}
+                  </span>
+                  <ChannelLogo src={ch.logo} name={ch.name} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-[13px] font-medium text-[#F1F3F5]">
+                        {ch.name}
+                      </span>
+                      {fav && (
+                        <Heart className="h-3 w-3 shrink-0 fill-[#64B5F6] text-[#64B5F6]" />
+                      )}
+                    </div>
+                    {chEpg?.current ? (
+                      <div className="mt-0.5 space-y-1">
+                        <p className="truncate text-[11px] text-[#9AA0A6]">
+                          {chEpg.current.title}
+                        </p>
+                        <div className="h-0.5 w-full overflow-hidden rounded-full bg-[#31363F]">
+                          <div
+                            className="h-full bg-[#4A90E2]"
+                            style={{ width: `${progress}%` }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <span className="truncate text-[11px] text-[#9AA0A6]">
+                          {ch.group}
+                        </span>
+                        <span className="text-[#6E757D]">·</span>
+                        <AvailabilityTag channel={ch} />
+                      </div>
+                    )}
+                  </div>
                 </button>
-              ))}
-              {filteredChannels.length === 0 && (
-                <div className="px-4 py-3.5 text-[14px] text-[#A8A8A8]">Kanal tapılmadı.</div>
-              )}
+              );
+            })
+          )}
+        </div>
+      </section>
+
+      {/* Panel 4: Live Preview & Programme Details */}
+      <section
+        aria-label="Canlı önizləmə"
+        className="hidden h-full min-w-0 flex-1 flex-col bg-[#121417] lg:flex"
+      >
+        <div className="flex h-14 items-center justify-between border-b border-[#31363F] px-5">
+          <div className="min-w-0">
+            <h1 className="truncate text-[15px] font-semibold text-[#F1F3F5]">
+              {activeChannel ? activeChannel.name : 'AuraPlay IPTV'}
+            </h1>
+            <p className="truncate text-[11px] text-[#9AA0A6]">
+              {activeChannel
+                ? `${activeChannel.group}${activeChannel.quality ? ` · ${activeChannel.quality}` : ''}${
+                    playerStatus.resolution ? ` · ${playerStatus.resolution}` : ''
+                  }`
+                : 'Canlı yayım seçin'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenChannelList}
+              className="tv-btn inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap"
+            >
+              <List className="h-3.5 w-3.5 text-[#64B5F6]" />
+              Kanal Siyahısı
+            </button>
+            <button
+              type="button"
+              onClick={onOpenEpg}
+              className="tv-btn inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap"
+            >
+              <CalendarClock className="h-3.5 w-3.5 text-[#64B5F6]" />
+              TV Proqramı
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+          {/* 16:9 Live Preview Window */}
+          <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-[#31363F] bg-[#0B0D10]">
+            <VideoPlayerEngine
+              channel={activeChannel}
+              engineMode={settings.playbackEngine}
+              aspectRatio={settings.aspectRatio}
+              autoFallbackToProxy={settings.autoFallbackToProxy}
+              muted={settings.muted}
+              volume={settings.volume}
+              onStatusChange={setPlayerStatus}
+            />
+          </div>
+
+          {/* Action Bar */}
+          {activeChannel && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenFullscreen(activeChannel)}
+                  className="tv-btn-primary inline-flex h-10 items-center gap-2 rounded-md px-4 text-xs font-semibold whitespace-nowrap"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  Tam ekran
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(activeChannel.id)}
+                  className="tv-btn inline-flex h-10 items-center gap-2 rounded-md px-3.5 text-xs font-medium whitespace-nowrap"
+                >
+                  <Heart
+                    className={`h-3.5 w-3.5 ${
+                      isFav ? 'fill-[#64B5F6] text-[#64B5F6]' : 'text-[#9AA0A6]'
+                    }`}
+                  />
+                  {isFav ? 'Sevimlilərdən sil' : 'Sevimlilərə əlavə et'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleMute}
+                  className="tv-btn inline-flex h-10 items-center gap-2 rounded-md px-3.5 text-xs font-medium whitespace-nowrap"
+                >
+                  {settings.muted ? (
+                    <VolumeX className="h-3.5 w-3.5 text-[#EF9A9A]" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5 text-[#64B5F6]" />
+                  )}
+                  {settings.muted ? 'Səsi aç' : 'Səsi bağla'}
+                </button>
+              </div>
+              <div className="text-xs text-[#9AA0A6]">
+                {playerStatus.usingNative
+                  ? 'Media3 ExoPlayer (Native)'
+                  : playerStatus.usingProxy
+                    ? 'Proksi rejimi aktivdir'
+                    : playerStatus.playing
+                      ? 'Birbaşa HLS yayım'
+                      : null}
+              </div>
             </div>
           )}
 
-          {/* Centered-bottom featured title overlay matching Image 01 placement */}
-          <div className="relative z-10 px-8 pb-8 flex flex-col items-center text-center mt-auto">
-            <h1 className="text-[52px] lg:text-[64px] font-bold tracking-tight text-white leading-[1.06]">
-              {hasRealPlaylist && featuredChannel ? featuredChannel.name : 'AuraPlay IPTV'}
-            </h1>
-            <p className="text-[16px] text-[#A8A8A8] mt-2">
-              {hasRealPlaylist && featuredChannel
-                ? `${featuredChannel.group} · ${filteredChannels.length} kanal`
-                : `${channels.length} kanal · Canlı yayım üçün playlist əlavə edin`}
-            </p>
-            <div className="mt-5 flex items-center gap-3.5">
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => {
-                  if (featuredChannel) onOpenChannel(featuredChannel, false);
-                  else onNavigate('channels');
-                }}
-                className="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-[6px] bg-[#0878F9] hover:bg-[#1a84ff] text-white text-[16px] font-semibold whitespace-nowrap"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                Kanallar
-              </button>
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => onNavigate('add-playlist')}
-                className="px-5 py-2.5 rounded-[6px] bg-[#171717] border border-[#292929] hover:border-[#0878F9] text-white text-[16px] font-medium whitespace-nowrap"
-              >
-                Playlist əlavə et
-              </button>
-            </div>
-          </div>
-        </section>
+          {/* Channel / EPG Details Card */}
+          {activeChannel && (
+            <div className="tv-card rounded-lg border border-[#31363F] bg-[#1A1D21] p-4">
+              <div className="flex items-start gap-3.5">
+                <ChannelLogo src={activeChannel.logo} name={activeChannel.name} size="lg" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-semibold text-[#F1F3F5]">
+                      {activeChannel.name}
+                    </h2>
+                    <AvailabilityTag channel={activeChannel} />
+                  </div>
 
-        {/* Bottom 5-card compact row matching Image 01 square tiles */}
-        <section className="h-[172px] px-5 pt-2 pb-4 bg-[#050505] shrink-0">
-          <div className="grid grid-cols-5 gap-3.5 h-full">
-            {HOME_CARDS.map((card) => {
-              const Icon = card.icon;
-              return (
-                <button
-                  key={card.id}
-                  type="button"
-                  data-tv-focusable="true"
-                  onClick={() => {
-                    onSelectCategory(card.categoryId);
-                    onNavigate(card.screen);
-                  }}
-                  style={{ backgroundColor: card.bg }}
-                  className="h-full rounded-[8px] border border-[#242424] hover:border-[#0878F9] focus-visible:border-[#0878F9] flex flex-col items-center justify-center gap-2.5 p-3 text-center transition-colors"
-                >
-                  <Icon className="w-11 h-11 text-white/95" />
-                  <span className="text-[16px] font-semibold text-white truncate max-w-full">
-                    {card.title}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      </main>
+                  {activeEpg?.current ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-[#F1F3F5]">
+                          İndi: {activeEpg.current.title}
+                        </span>
+                        <span className="font-mono-tabular text-[#9AA0A6]">
+                          {formatClock(activeEpg.current.start)} –{' '}
+                          {formatClock(activeEpg.current.stop)}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#31363F]">
+                        <div
+                          className="h-full bg-[#4A90E2]"
+                          style={{ width: `${activeProgress}%` }}
+                        />
+                      </div>
+                      {activeEpg.current.desc && (
+                        <p className="text-xs leading-relaxed text-[#9AA0A6]">
+                          {activeEpg.current.desc}
+                        </p>
+                      )}
+                      {activeEpg.next && (
+                        <p className="pt-1 text-xs text-[#9AA0A6]">
+                          <span className="font-medium text-[#D0D5DC]">Növbəti:</span>{' '}
+                          {formatClock(activeEpg.next.start)} · {activeEpg.next.title}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-[#9AA0A6]">
+                      {activeChannel.availabilityNote ||
+                        'Bu kanal üçün XMLTV proqram məlumatı yüklənməyib. TV Proqramı bölməsindən XMLTV URL əlavə edə bilərsiniz.'}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#31363F] pt-3 text-[11px] text-[#9AA0A6]">
+                <span>ID: {activeChannel.tvgId || '—'}</span>
+                <span>Qrup: {activeChannel.group}</span>
+                <span>
+                  Pult qısayolları: ↑/↓ kanal · Enter tam ekran · G TV proqramı · L siyahı
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Small hint for mobile/tablet users on narrow screens */}
+          {!activeChannel && (
+            <div className="tv-card flex items-center justify-between rounded-lg p-4">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-[#F1F3F5]">Yayım seçilməyib</p>
+                <p className="text-xs text-[#9AA0A6]">
+                  Sol siyahıdan kanala toxunaraq önizləməni və ya tam ekran yayımını açın.
+                </p>
+              </div>
+              <Play className="h-5 w-5 text-[#64B5F6]" />
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
-};
+}

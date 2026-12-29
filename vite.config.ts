@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Android loads index.html from assets/public/. Relative URLs ensure
+    // bundled JS/CSS resolve from assets/public/assets/ through WebViewAssetLoader.
+    base: './',
     plugins: [
       react(),
       tailwindcss(),

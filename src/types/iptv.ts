@@ -1,177 +1,131 @@
 export type ScreenId =
   | 'home'
-  | 'epg'
   | 'channels'
-  | 'player'
-  | 'add-playlist'
+  | 'epg'
+  | 'favorites'
+  | 'recent'
   | 'playlists'
-  | 'xtream'
-  | 'recordings'
-  | 'timeshift'
-  | 'multiview'
-  | 'vod'
-  | 'settings';
+  | 'settings'
+  | 'player';
 
-export type CategoryId =
-  | 'all'
-  | 'movies'
-  | 'news'
-  | 'sports'
-  | 'music'
-  | 'cartoons'
-  | 'entertainment'
-  | 'other';
+export type AspectRatioMode = 'contain' | 'cover' | 'fill' | '16:9' | '4:3';
 
-export interface CategoryDef {
-  id: CategoryId;
-  label: string;
-}
+export type PlaybackEngineMode = 'auto' | 'direct' | 'proxy' | 'native';
 
-export type PlaylistType = 'm3u_url' | 'm3u_file' | 'xtream' | 'sample';
-
-export interface Playlist {
-  id: string;
-  name: string;
-  type: PlaylistType;
-  url?: string;
-  epgUrl?: string;
-  enabled: boolean;
-  channelCount: number;
-  lastUpdated: string | null;
-  autoRefreshHours: number; // 0 = off
-  lastError?: string | null;
-  xtreamAccountId?: string;
-  isSample?: boolean;
-}
-
-export interface XtreamAccount {
-  id: string;
-  name: string;
-  serverUrl: string;
-  username: string;
-  /** Stored only locally for authorized connection; never printed in logs */
-  password: string;
-  enabled: boolean;
-  status: 'connected' | 'error' | 'idle';
-  lastError?: string | null;
-  liveCount: number;
-  vodCount: number;
-  seriesCount: number;
-  lastUpdated: string | null;
-  expirationDate?: string | null;
-}
+export type ChannelAvailability =
+  | 'verified'
+  | 'needs-proxy'
+  | 'unavailable'
+  | 'unknown';
 
 export interface Channel {
-  /** Collision-safe ID: `${playlistId}:${localKey}` */
   id: string;
   playlistId: string;
   number: number;
   name: string;
-  logo?: string;
-  logoBg?: string;
-  logoText?: string;
+  tvgId: string;
+  tvgName: string;
+  logo: string;
   group: string;
-  categoryId: CategoryId;
-  streamUrl: string;
-  tvgId?: string;
-  language?: 'AZ' | 'TR' | 'RU' | 'INT';
-  catchupSupported?: boolean;
-  isFavorite?: boolean;
-  quality?: 'HD' | 'FHD' | '4K' | 'SD';
+  /** Automatically inferred TV genre, independent from the country/playlist group. */
+  category?: string;
+  url: string;
+  referer?: string;
+  userAgent?: string;
+  quality?: string;
+  availability: ChannelAvailability;
+  availabilityNote?: string;
+  requiresProxy?: boolean;
+}
+
+export type PlaylistSourceType = 'url' | 'file' | 'xtream' | 'builtin';
+
+export interface Playlist {
+  id: string;
+  name: string;
+  type: PlaylistSourceType;
+  sourceUrl?: string;
+  xtreamHost?: string;
+  xtreamUser?: string;
+  xtreamPass?: string;
+  enabled: boolean;
+  channelCount: number;
+  lastUpdated: string | null;
+  lastError: string | null;
+  defaultGroup?: string;
+  isDefault?: boolean;
+  /** Version of the built-in multi-source channel pack already applied. */
+  sourceVersion?: number;
+}
+
+export interface EpgChannel {
+  id: string;
+  displayName: string;
+  icon?: string;
 }
 
 export interface EpgProgramme {
   id: string;
   channelId: string;
-  tvgId: string;
-  title: string;
-  description?: string;
   start: number; // epoch ms
-  end: number;   // epoch ms
+  stop: number; // epoch ms
+  title: string;
+  desc: string;
   category?: string;
 }
 
-export interface VodEpisode {
-  id: string;
-  season: number;
-  episode: number;
-  title: string;
-  duration?: string;
-  streamUrl?: string;
+export interface EpgData {
+  sourceUrl: string;
+  lastUpdated: string | null;
+  lastError: string | null;
+  channels: EpgChannel[];
+  programmes: EpgProgramme[];
 }
 
-export interface VodItem {
-  id: string;
-  title: string;
-  type: 'movie' | 'series';
-  year?: number;
-  genre: string;
-  categoryId: CategoryId;
-  duration?: string;
-  rating?: string;
-  synopsis: string;
-  posterUrl?: string;
-  posterPalette: [string, string];
-  streamUrl?: string;
-  sourceName: string;
-  language?: string;
-  inWatchlist?: boolean;
-  progressPercent?: number;
-  episodes?: VodEpisode[];
-  isConfiguredDemo?: boolean;
+export interface TrackOption {
+  id: number;
+  label: string;
+  lang?: string;
+  active: boolean;
 }
 
-export interface VodSourceConfig {
-  id: string;
-  name: string;
+export interface StreamProbeResult {
+  ok: boolean;
   url: string;
-  configured: boolean;
-  note: string;
+  finalUrl: string;
+  status: number;
+  cors: string | null;
+  contentType: string;
+  isHttpCleartext: boolean;
+  needsProxy: boolean;
+  manifestValid: boolean;
+  segmentStatus: number | null;
+  segmentContentType?: string;
+  segmentCors?: string | null;
+  codecs?: string | null;
+  resolution?: string | null;
+  latencyMs: number;
+  reason: string;
 }
-
-export interface RecordingEntry {
-  id: string;
-  channelId?: string;
-  channelName: string;
-  title: string;
-  status: 'recording' | 'scheduled' | 'completed' | 'failed';
-  startTime: number;
-  endTime: number;
-  progressPercent: number;
-  sizeBytes?: number;
-  errorMessage?: string;
-  blobUrl?: string;
-}
-
-export type AspectRatioMode = 'fit' | 'fill' | '16:9' | '4:3';
-export type MultiviewLayout = '1+1' | '2+1' | '1+2';
 
 export interface AppSettings {
-  autoRefreshEnabled: boolean;
-  autoRefreshIntervalHours: number;
+  playbackEngine: PlaybackEngineMode;
+  aspectRatio: AspectRatioMode;
+  autoFallbackToProxy: boolean;
+  showOsdOnSwitch: boolean;
   epgUrl: string;
-  epgLastUpdated: string | null;
-  previewDelayMs: number;
-  defaultAspectRatio: AspectRatioMode;
-  decoderPreference: 'auto' | 'hardware' | 'software';
-  bufferSize: 'low' | 'balanced' | 'high';
-  showChannelNumbers: boolean;
-  showClock: boolean;
-  compactRows: boolean;
-  fontScale: 'normal' | 'large';
-  autoPlayLastChannel: boolean;
-  languageFilter: 'all' | 'AZ' | 'TR' | 'RU';
-  vodSources: VodSourceConfig[];
+  muted: boolean;
+  volume: number;
+  startupScreen: Exclude<ScreenId, 'player'>;
 }
 
-export interface BackupPayload {
+export interface StoredAppState {
   version: number;
-  exportedAt: string;
   playlists: Playlist[];
-  channels: Channel[];
-  xtreamAccounts: Omit<XtreamAccount, 'password'>[];
+  channelsByPlaylist: Record<string, Channel[]>;
   favorites: string[];
+  recentIds: string[];
+  activeChannelId: string | null;
+  epg: EpgData;
   settings: AppSettings;
-  watchlistIds: string[];
-  recentlyWatchedIds: string[];
 }
